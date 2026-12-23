@@ -20,7 +20,6 @@ Start with `blaze doctor`. It prints what is wrong and the command that fixes it
 | `Could not check the key with Anthropic …; saving it anyway` | `blaze setup` could not reach api.anthropic.com (offline, proxy). | Fine if you are offline now; run `blaze doctor` later. `blaze setup --skip-key-check` skips the check |
 | `Scope violation: fileLimitExceeded … Changes discarded` | The change touched more files than your sentence allows (a vague request gets a low limit). | Say how wide you mean: "…in every .py file", "update all call sites", or name the files |
 | `Steps completed but no source files changed` | The model's edit changed nothing (often because the code already does it). | Rephrase more specifically, or check the file; nothing was applied |
-| `blaze ps` shows nothing while `blaze run` is working | `ps` lists tasks the service has saved (interrupted ones), not an in-flight run. | Watch the terminal running it; Ctrl+C there cancels it |
 | `blaze status` / `ps` say the service is down at once | They report; they do not start it (commands that need it do). | `blaze daemon start` |
 | `The running daemon does not speak the same protocol as this blaze` | The service was not restarted after an upgrade. | `blaze daemon restart` |
 | `BlazeDB … Layout signature verification failed` in `~/.blaze/logs/daemon.stderr.log`, once per project after upgrading to 0.2.5 | The service probed an older agent-memory database with the new key before moving it to the per-user key. Expected, one time. | Nothing; the next line says how many records were moved |

@@ -1,6 +1,6 @@
 # Command reference
 
-Generated from the `--help` output of release 0.2.6. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
+Generated from the `--help` output of release 0.2.7. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
 
 A **task** is a sentence: `blaze "describe the change"`. A single word that is not a command is refused with a suggestion, so a typo never reaches the model. `blaze run`, `blaze fix` and `blaze "…"` are compared in the [README](../README.md#which-command-when).
 
@@ -536,7 +536,7 @@ OPTIONS:
 
 ### `blaze ps`
 
-**Status:** Lists tasks the service has saved; not an in-flight `blaze run`.
+**Status:** Lists running and saved tasks, including a `blaze run` working in its isolated copy (0.2.7).
 
 ```text
 OVERVIEW: Show running and recent tasks
@@ -552,7 +552,7 @@ OPTIONS:
 
 ### `blaze tasks`
 
-**Status:** Lists saved incomplete tasks.
+**Status:** Lists running and saved incomplete tasks (0.2.7).
 
 ```text
 OVERVIEW: List incomplete tasks
@@ -587,7 +587,7 @@ OPTIONS:
 
 ### `blaze stop`
 
-**Status:** Stops a listed task or an adaptive (`fix`) run; to cancel a `blaze run`, press Ctrl+C in its terminal.
+**Status:** Stops a running `blaze run` (ends within seconds, nothing applied) or an adaptive (`fix`) run (0.2.7). Ctrl+C in its terminal also cancels.
 
 ```text
 OVERVIEW: Stop an active task

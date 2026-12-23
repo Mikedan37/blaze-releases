@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+- **`blaze stop` now stops a running `blaze run`, and `blaze ps` and `blaze tasks` list it.** `stop` used to say "No active tasks" while a run was working, and when a task was listed it still ran to the end. Two causes: a run in a git repository works in an isolated copy, so the project folder never matched it; and the service's timeout wrapper did not pass a cancellation on to the work. A stopped run now ends within a couple of seconds with "Stopped. Nothing was applied." and leaves no pending change. Ctrl+C in the terminal running it still cancels too.
+- `blaze ps` and `blaze tasks list` crashed as soon as there was a task to show (a formatting bug no one had hit because nothing could be listed). Fixed.
+
 ## 0.2.6
 Found by testing every public command in an isolated install.
 - **`blaze preview` no longer changes your files.** It asked the service to execute the plan while printing "no changes made". It now asks for a plan only.

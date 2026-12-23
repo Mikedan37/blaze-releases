@@ -52,7 +52,7 @@ blaze rollback    # reverse a change you already approved
 
 `blaze "…"` and `blaze run "…"` are the same thing inside a git repository. Your working tree is untouched until `blaze approve`, and `git status` never shows Blaze's own state.
 
-Press Ctrl+C while a task is running to cancel it; the copy is discarded and your files are untouched.
+Cancel a running task with Ctrl+C in its terminal, or `blaze stop` from another; the copy is discarded and your files are untouched. `blaze ps` lists what is running.
 
 ### Which command when
 
@@ -68,7 +68,7 @@ Press Ctrl+C while a task is running to cancel it; the copy is discarded and you
 Check the install, upgrade and remove:
 
 ```bash
-blaze --version                 # blaze 0.2.6 (8513ed7) built 2026-12-23
+blaze --version                 # blaze 0.2.7 (4112cc0) built 2026-12-23
 blaze doctor                    # service, key and workspace health
 brew upgrade blazeagent && blaze daemon restart
 blaze daemon uninstall          # removes the launchd job, keeps ~/.blaze
