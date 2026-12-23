@@ -10,6 +10,8 @@ Blaze uses a small custom RPC stack over a Unix domain socket. This page documen
 
 ## Layered diagram
 
+*Diagram: the client and server stacks, from the command down to the socket and back up to the AgentKit runtime.*
+
 ```mermaid
 flowchart LR
   subgraph C["blaze process"]
@@ -28,6 +30,30 @@ flowchart LR
   s1 -. "event frames, then final reply" .-> c5
 ```
 
+## Message framing and serialization
+
+*Diagram: the bytes of one framed request, and how decoding reads them back in the same order.*
+
+```mermaid
+flowchart LR
+  subgraph frame["Frame on the socket"]
+    direction LR
+    len["4 bytes<br/>payload length<br/>UInt32, little-endian"] --> payload["payload<br/>(BlazeBinary bytes)"]
+  end
+  subgraph env["AgentRequest payload"]
+    direction LR
+    rid["requestID<br/>varint length 36<br/>+ UUID text"] --> typ["type<br/>Int, zigzag varint"] --> body["payload<br/>varint length<br/>+ bytes"]
+  end
+  subgraph inner["Request body (for example PlanWorkRequest)"]
+    direction LR
+    f1["field 1<br/>String or Int"] --> f2["field 2"] --> f3["field n"]
+  end
+  payload --> env
+  body --> inner
+```
+
+The decoder reads fields in the order the encoder wrote them; nothing on the wire names a field.
+
 ## One request, end to end
 
 1. The user runs `blaze run "…"`. `AgentCLI` routes the command.
@@ -41,6 +67,8 @@ flowchart LR
 9. `AgentKit` plans and executes. While it works, the daemon may write progress ("event") frames on the same connection.
 10. The daemon writes a final reply frame and closes the connection.
 11. The client decodes the reply and the CLI prints the result. For the live progress display the CLI polls `getTaskStatus` on a second connection every 1.5 s.
+
+*Diagram: one `plan` request, including the progress polling on a second connection.*
 
 ```mermaid
 sequenceDiagram

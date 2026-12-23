@@ -6,6 +6,8 @@ Blaze is built from a set of Swift packages. This page says what each one does, 
 
 ## Dependency diagram
 
+*Diagram: package dependencies read from each Package.swift. Dotted arrows are optional or unused.*
+
 ```mermaid
 flowchart TB
   CLI["AgentCLI<br/>blaze"]

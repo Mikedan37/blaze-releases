@@ -1,24 +1,115 @@
 # Command reference
 
-Generated from `blaze --help` of release 0.2.4. `blaze <command> --help` is always the authority for your installed version.
+Generated from the `--help` output of release 0.2.6. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
 
-A **task** is a sentence: `blaze "describe the change"`. Anything that is a single word and not a command is refused rather than run as a task, so a typo never reaches the model.
+A **task** is a sentence: `blaze "describe the change"`. A single word that is not a command is refused with a suggestion, so a typo never reaches the model. `blaze run`, `blaze fix` and `blaze "…"` are compared in the [README](../README.md#which-command-when).
 
-| Command | Purpose |
-|---|---|
-| `blaze setup` | One-time setup: model key and background service |
-| `blaze "<task>"` | Plan, edit and check a change |
-| `blaze run "<task>"` | Same; inside a git repository it edits an isolated copy |
-| `blaze diff` / `approve` / `undo` | Review, apply or discard the pending change |
-| `blaze fix "<what should be different>"` | Fix with an evidence report |
-| `blaze runs` | Past runs |
-| `blaze doctor` | Check the service, the key and the workspace |
-| `blaze daemon install\|start\|stop\|restart\|uninstall` | Manage the background service |
-| `blaze --version`, `blaze version` | Version, commit and build date |
+## Top level
 
-Other commands in `blaze --help` are operator and development tooling. They are not covered here and may change without notice.
+```text
+OVERVIEW: Fix code from a sentence, with the evidence to trust it.
 
-## `blaze setup`
+Getting started
+  blaze setup        once: save your Anthropic key, start the service
+  blaze doctor       check that everything is wired up
+
+Coding tasks
+  blaze "describe a change"
+      plan, edit and check it; in a git repo it waits for approval
+  blaze run "describe a change"
+      the same, spelled out; takes options such as --confirm
+  blaze fix "what should be different"
+      for bugs: you agree what may change, tests decide when done
+
+Reviewing changes
+  blaze diff         see what changed
+  blaze approve      apply it to your files
+  blaze undo         discard it
+  blaze rollback     reverse a change you already approved
+
+Problems: blaze doctor, or docs/TROUBLESHOOTING.md in
+https://github.com/Mikedan37/blaze-releases
+
+USAGE: blaze <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+GETTING STARTED SUBCOMMANDS:
+  setup                   Set up Blaze for this user: model key and background
+                          service
+  doctor                  Check workspace health
+  init                    Initialize local Blaze config and wrapper for this
+                          repo
+  demo                    Run a guided demo to verify Blaze works end-to-end
+
+CODING TASKS SUBCOMMANDS:
+  run                     Plan and execute a goal
+  fix                     Say what should be different; Blaze fixes it,
+                          verifies it, and shows the evidence
+  preview                 Preview an execution plan without running it
+  plan                    Generate a work plan from a natural language goal
+  edit                    Iterative edit loop — plan, execute, verify, repair
+                          until green
+  simulate                Predict the impact of a goal without executing
+                          anything
+  suggest                 Scan workspace and suggest improvements
+
+REVIEWING CHANGES SUBCOMMANDS:
+  diff                    Show diff of pending isolated changes
+  approve                 Apply pending changes (same as apply)
+  apply                   Apply pending isolated changes to working tree
+  undo                    Discard pending changes (alias for reject)
+  reject                  Discard pending isolated changes
+  rollback                Revert a specific approved operation
+  runs                    Past fixes: what ran, what changed, what the tests
+                          said
+  history                 Show operation history
+
+RUNNING TASKS SUBCOMMANDS:
+  ps                      Show running and recent tasks
+  tasks                   Manage execution tasks
+  resume                  Reattach to the most recent active task
+  stop                    Stop an active task
+  watch                   Stream live execution events from a running task
+
+SERVICE AND USAGE SUBCOMMANDS:
+  daemon                  Manage AgentDaemon lifecycle
+  status                  Check AgentDaemon status
+  usage                   Show model usage and cost telemetry
+
+ADVANCED SUBCOMMANDS:
+  quickstart              Fast workspace sanity path (advanced/operator usage)
+  run-session             Run a multi-phase session file as one atomic objective
+  chat                    Interactive conversational agent mode
+  run-plan                Execute a work plan from JSON file
+  analyze                 Analyze a workspace structure
+  trust                   Show agent trust telemetry
+  investigate             Investigate code: callers, references, explain,
+                          trace, why
+  completions             Generate or install shell completions
+  index                   Build or inspect workspace index
+  transaction             Multi-file coordinated fix with rollback support
+  create                  Feature-flagged greenfield project creation mode
+  scaffold                Generate a project from a natural language goal
+  scaffold-test           Verify scaffold service detection, template
+                          composition, and config generation
+  observe                 Launch a binary, detect readiness, and probe HTTP
+                          endpoints
+  spawn                   Spawn a named agent with explicit goals
+  agents                  Manage spawned agents
+  radar                   Observe parallel agent work (awareness layer)
+  transact                Execute goals as a single atomic transaction
+
+  See 'blaze help <subcommand>' for detailed help.
+```
+
+## Getting Started
+
+### `blaze setup`
+
+**Status:** Supported. Checks the key with Anthropic before saving it (0.2.6).
 
 ```text
 OVERVIEW: Set up Blaze for this user: model key and background service
@@ -28,7 +119,7 @@ it in ~/.blaze/credentials readable only by you, installs and starts the
 background service, and checks that the service can reach the model. Safe to
 run again. For scripts: blaze setup --key-stdin < keyfile
 
-USAGE: blaze setup [--key-stdin] [--replace-key] [--no-key]
+USAGE: blaze setup [--key-stdin] [--replace-key] [--no-key] [--skip-key-check]
 
 OPTIONS:
   --key-stdin             Read the API key from one line of standard input
@@ -36,11 +127,84 @@ OPTIONS:
   --replace-key           Replace a key that is already saved
   --no-key                Install and start the service only; do not ask for a
                           key
+  --skip-key-check        Save the key without asking Anthropic whether it is
+                          accepted (offline or behind a proxy)
   --version               Show the version.
   -h, --help              Show help information.
 ```
 
-## `blaze run`
+### `blaze doctor`
+
+**Status:** Supported. Answers at once with the service down.
+
+```text
+OVERVIEW: Check workspace health
+
+USAGE: blaze doctor [<workspace>] [--deep] [--watch] [--strict] [--setup] [--system] [--timeout-seconds <timeout-seconds>] [--watch-max-ticks <watch-max-ticks>]
+
+ARGUMENTS:
+  <workspace>             Workspace path (defaults to current directory)
+                          (default: .)
+
+OPTIONS:
+  --deep                  Thorough validation (tests, Ollama, disk, orphaned
+                          files)
+  --watch                 Continuous monitoring — re-check every 30s
+  --strict                Exit non-zero if any gate check fails (CI/script
+                          friendly)
+  --setup                 Validate local blaze init wiring for this workspace
+  --system                Full system diagnostic: daemon, socket, LLM, USB,
+                          firmware, tasks
+  --timeout-seconds <timeout-seconds>
+                          Timeout seconds for one-shot doctor run (default:
+                          120) (default: 120)
+  --watch-max-ticks <watch-max-ticks>
+                          Max watch ticks before exiting (0 = unlimited)
+                          (default: 0)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze init`
+
+**Status:** Works. Writes a `blaze` wrapper script and config into the repository (untracked).
+
+```text
+OVERVIEW: Initialize local Blaze config and wrapper for this repo
+
+USAGE: blaze init [--workspace <workspace>] [--verify-cmd <verify-cmd>] [--overwrite] [--auto]
+
+OPTIONS:
+  --workspace <workspace> Workspace root to initialize. Defaults to current
+                          directory.
+  --verify-cmd <verify-cmd>
+                          Override verify command.
+  --overwrite             Overwrite existing config and wrapper files.
+  --auto                  Auto-detect optional integrations and run setup
+                          doctor.
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze demo`
+
+**Status:** Not verified.
+
+```text
+OVERVIEW: Run a guided demo to verify Blaze works end-to-end
+
+USAGE: blaze demo
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+## Coding Tasks
+
+### `blaze run`
+
+**Status:** Supported. Git repository: isolated copy, then approve. Ctrl+C cancels (0.2.6).
 
 ```text
 OVERVIEW: Plan and execute a goal
@@ -91,48 +255,9 @@ OPTIONS:
   -h, --help              Show help information.
 ```
 
-## `blaze diff`
+### `blaze fix`
 
-```text
-OVERVIEW: Show diff of pending isolated changes
-
-USAGE: blaze diff [--workspace <workspace>]
-
-OPTIONS:
-  --workspace <workspace> Workspace path (default: .)
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## `blaze approve`
-
-```text
-OVERVIEW: Apply pending changes (same as apply)
-
-USAGE: blaze approve [--workspace <workspace>] [--force]
-
-OPTIONS:
-  --workspace <workspace> Workspace path (default: .)
-  --force                 Apply even if files the change touches were edited
-                          after it was made (your edits to them are replaced)
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## `blaze undo`
-
-```text
-OVERVIEW: Discard pending changes (alias for reject)
-
-USAGE: blaze undo [--workspace <workspace>]
-
-OPTIONS:
-  --workspace <workspace> Workspace path (default: .)
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## `blaze fix`
+**Status:** Supported for Swift packages (tests chosen with --tests decide). Other languages: not verified.
 
 ```text
 OVERVIEW: Say what should be different; Blaze fixes it, verifies it, and shows
@@ -164,7 +289,216 @@ OPTIONS:
   -h, --help              Show help information.
 ```
 
-## `blaze runs`
+### `blaze preview`
+
+**Status:** Supported since 0.2.6 (it used to execute the plan).
+
+```text
+OVERVIEW: Preview an execution plan without running it
+
+USAGE: blaze preview <goal> [--workspace <workspace>] [--model <model>]
+
+ARGUMENTS:
+  <goal>                  Natural language goal (e.g. "fix failing tests")
+
+OPTIONS:
+  --workspace <workspace> Workspace path (defaults to current directory)
+                          (default: .)
+  --model <model>         LLM model override
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze plan`
+
+**Status:** Supported. Writes `workplan.json` in the current folder.
+
+```text
+OVERVIEW: Generate a work plan from a natural language goal
+
+USAGE: blaze plan <workspace> --goal <goal> [--out <out>]
+
+ARGUMENTS:
+  <workspace>             Workspace path
+
+OPTIONS:
+  --goal <goal>           Natural language goal description
+  --out <out>             Output file path for plan JSON (defaults to
+                          workplan.json in workspace)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze edit`
+
+**Status:** Not verified.
+
+```text
+OVERVIEW: Iterative edit loop — plan, execute, verify, repair until green
+
+USAGE: blaze edit <goal> [--workspace <workspace>] [--model <model>] [--tests] [--confirm] [--max-iterations <max-iterations>] [--beam <beam>] [--max-parallel <max-parallel>] [--focus <focus>] [--planner-trace]
+
+ARGUMENTS:
+  <goal>                  Natural language goal (e.g. "fix failing tests")
+
+OPTIONS:
+  --workspace <workspace> Workspace path (defaults to current directory)
+                          (default: .)
+  --model <model>         LLM model override
+  --tests                 Also run tests as verification (not just build)
+  --confirm               Require confirmation before each iteration
+  --max-iterations <max-iterations>
+                          Maximum repair iterations (default: 5)
+  --beam <beam>           Beam search: generate N candidate fixes and pick the
+                          best (default: 1 = off) (default: 1)
+  --max-parallel <max-parallel>
+                          Max parallel candidates during beam search (default:
+                          2) (default: 2)
+  --focus <focus>         Focus hint: file name, symbol, or keyword (e.g.
+                          "AuthService", "authenticate", "database")
+  --planner-trace         Emit machine-readable planner score breakdown trace
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze simulate`
+
+**Status:** Works. A local estimate, no model call; low confidence on free-form goals.
+
+```text
+OVERVIEW: Predict the impact of a goal without executing anything
+
+USAGE: blaze simulate [--workspace <workspace>] [<goal> ...]
+
+ARGUMENTS:
+  <goal>                  The goal to simulate
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze suggest`
+
+**Status:** Works.
+
+```text
+OVERVIEW: Scan workspace and suggest improvements
+
+USAGE: blaze suggest [<workspace>]
+
+ARGUMENTS:
+  <workspace>             Workspace path (defaults to current directory)
+                          (default: .)
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+## Reviewing Changes
+
+### `blaze diff`
+
+**Status:** Supported.
+
+```text
+OVERVIEW: Show diff of pending isolated changes
+
+USAGE: blaze diff [--workspace <workspace>]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze approve`
+
+**Status:** Supported. Refuses to overwrite a file you edited after the run (`--force`).
+
+```text
+OVERVIEW: Apply pending changes (same as apply)
+
+USAGE: blaze approve [--workspace <workspace>] [--force]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --force                 Apply even if files the change touches were edited
+                          after it was made (your edits to them are replaced)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze apply`
+
+**Status:** Same as approve.
+
+```text
+OVERVIEW: Apply pending isolated changes to working tree
+
+USAGE: blaze apply [--workspace <workspace>] [--force]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --force                 Apply even if files the change touches were edited
+                          after it was made (your edits to them are replaced)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze undo`
+
+**Status:** Supported. Discards a pending change.
+
+```text
+OVERVIEW: Discard pending changes (alias for reject)
+
+USAGE: blaze undo [--workspace <workspace>]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze reject`
+
+**Status:** Same as undo.
+
+```text
+OVERVIEW: Discard pending isolated changes
+
+USAGE: blaze reject [--workspace <workspace>]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze rollback`
+
+**Status:** Supported. Reverses an approved change from its snapshot.
+
+```text
+OVERVIEW: Revert a specific approved operation
+
+USAGE: blaze rollback [<operation-id>] [--workspace <workspace>]
+
+ARGUMENTS:
+  <operation-id>          Operation ID (e.g. OP-12345-678)
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze runs`
+
+**Status:** Supported (records of `blaze fix` runs).
 
 ```text
 OVERVIEW: Past fixes: what ran, what changed, what the tests said
@@ -182,37 +516,116 @@ OPTIONS:
   -h, --help              Show help information.
 ```
 
-## `blaze doctor`
+### `blaze history`
+
+**Status:** Supported.
 
 ```text
-OVERVIEW: Check workspace health
+OVERVIEW: Show operation history
 
-USAGE: blaze doctor [<workspace>] [--deep] [--watch] [--strict] [--setup] [--system] [--timeout-seconds <timeout-seconds>] [--watch-max-ticks <watch-max-ticks>]
-
-ARGUMENTS:
-  <workspace>             Workspace path (defaults to current directory)
-                          (default: .)
+USAGE: blaze history [--workspace <workspace>] [--limit <limit>]
 
 OPTIONS:
-  --deep                  Thorough validation (tests, Ollama, disk, orphaned
-                          files)
-  --watch                 Continuous monitoring — re-check every 30s
-  --strict                Exit non-zero if any gate check fails (CI/script
-                          friendly)
-  --setup                 Validate local blaze init wiring for this workspace
-  --system                Full system diagnostic: daemon, socket, LLM, USB,
-                          firmware, tasks
-  --timeout-seconds <timeout-seconds>
-                          Timeout seconds for one-shot doctor run (default:
-                          120) (default: 120)
-  --watch-max-ticks <watch-max-ticks>
-                          Max watch ticks before exiting (0 = unlimited)
-                          (default: 0)
+  --workspace <workspace> Workspace path (default: .)
+  --limit <limit>         Maximum entries to show (default: 20)
   --version               Show the version.
   -h, --help              Show help information.
 ```
 
-## `blaze daemon`
+## Running Tasks
+
+### `blaze ps`
+
+**Status:** Lists tasks the service has saved; not an in-flight `blaze run`.
+
+```text
+OVERVIEW: Show running and recent tasks
+
+USAGE: blaze ps [--workspace <workspace>] [--json]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --json                  Output as JSON
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze tasks`
+
+**Status:** Lists saved incomplete tasks.
+
+```text
+OVERVIEW: List incomplete tasks
+
+USAGE: blaze tasks list [--workspace <workspace>] [--json]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --json                  Output as JSON
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze resume`
+
+**Status:** Reattaches to a saved task.
+
+```text
+OVERVIEW: Reattach to the most recent active task
+
+USAGE: blaze resume [<task-id>] [--workspace <workspace>] [--list]
+
+ARGUMENTS:
+  <task-id>               Task ID (omit to resume most recent)
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --list                  List recent tasks instead of resuming
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze stop`
+
+**Status:** Stops a listed task or an adaptive (`fix`) run; to cancel a `blaze run`, press Ctrl+C in its terminal.
+
+```text
+OVERVIEW: Stop an active task
+
+USAGE: blaze stop [<task-id>] [--workspace <workspace>] [--force]
+
+ARGUMENTS:
+  <task-id>               Task ID (omit to stop most recent)
+
+OPTIONS:
+  --workspace <workspace> Workspace path (default: .)
+  --force                 Skip confirmation prompt
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+### `blaze watch`
+
+**Status:** Not verified.
+
+```text
+OVERVIEW: Stream live execution events from a running task
+
+USAGE: blaze watch [--workspace <workspace>] [--task-id <task-id>]
+
+OPTIONS:
+  --workspace <workspace> Workspace path (defaults to current directory)
+                          (default: .)
+  --task-id <task-id>     Task ID to watch (auto-detects if omitted)
+  --version               Show the version.
+  -h, --help              Show help information.
+```
+
+## Service And Usage
+
+### `blaze daemon`
+
+**Status:** Supported: install, start, stop, restart, uninstall all verified.
 
 ```text
 OVERVIEW: Manage AgentDaemon lifecycle
@@ -234,77 +647,59 @@ SUBCOMMANDS:
   See 'blaze help daemon <subcommand>' for detailed help.
 ```
 
-## `blaze daemon install`
+### `blaze status`
+
+**Status:** Supported. Reports at once; does not start the service.
 
 ```text
-OVERVIEW: Install launchd plist for AgentDaemon
+OVERVIEW: Check AgentDaemon status
 
-USAGE: blaze daemon install
+USAGE: blaze status [--watch]
 
 OPTIONS:
+  --watch                 Watch status continuously
   --version               Show the version.
   -h, --help              Show help information.
 ```
 
-## `blaze daemon start`
+### `blaze usage`
+
+**Status:** Supported since 0.2.6: the service's lifetime totals (all projects), estimated from token counts.
 
 ```text
-OVERVIEW: Start AgentDaemon via launchd
+OVERVIEW: Show model usage and cost telemetry
 
-USAGE: blaze daemon start
+USAGE: blaze usage [--workspace <workspace>] [--detail]
 
 OPTIONS:
+  --workspace <workspace> Workspace path (defaults to current directory)
+                          (default: .)
+  --detail                Show detailed per-request breakdown
   --version               Show the version.
   -h, --help              Show help information.
 ```
 
-## `blaze daemon stop`
+## Advanced
 
-```text
-OVERVIEW: Stop AgentDaemon via launchd
+Operator and development tooling. Present in the binary; not covered by the guarantees in these docs unless listed above.
 
-USAGE: blaze daemon stop
-
-OPTIONS:
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## `blaze daemon restart`
-
-```text
-OVERVIEW: Restart AgentDaemon
-
-USAGE: blaze daemon restart
-
-OPTIONS:
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## `blaze daemon uninstall`
-
-```text
-OVERVIEW: Stop the daemon and remove its launchd job (keeps ~/.blaze)
-
-USAGE: blaze daemon uninstall
-
-OPTIONS:
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-## Environment
-
-| Variable | Effect |
+| Command | Purpose |
 |---|---|
-| `HOME` | Where `~/.blaze` and the launchd job live (an existing absolute directory) |
-| `ANTHROPIC_API_KEY` | Key for a service started from this shell; `blaze setup` stores it in `~/.blaze/credentials` instead |
-| `AGENTD_SOCKET_PATH` | Socket between `blaze` and the service (default `/tmp/blaze_agent.sock`) |
-| `BLAZE_DAEMON_LABEL` | Name of the launchd job (default `com.blaze.agentdaemon`); lets a trial install run beside a working one |
-| `BLAZE_EDIT_MODE=wholefile` | Turn off anchored edits and rewrite whole files |
-| `BLAZE_RADAR_SYNC=1` | Enable Radar multi-agent sync for `run` |
-
-## Exit status
-
-`0` success; `64` unknown command; `1` the task or check failed; `2` needs manual intervention.
+| `blaze quickstart` | Fast workspace sanity path (advanced/operator usage) |
+| `blaze run-session` | Run a multi-phase session file as one atomic objective |
+| `blaze chat` | Interactive conversational agent mode |
+| `blaze run-plan` | Execute a work plan from JSON file |
+| `blaze analyze` | Analyze a workspace structure |
+| `blaze trust` | Show agent trust telemetry |
+| `blaze investigate` | Investigate code: callers, references, explain, trace, why |
+| `blaze completions` | Generate or install shell completions |
+| `blaze index` | Build or inspect workspace index |
+| `blaze transaction` | Multi-file coordinated fix with rollback support |
+| `blaze create` | Feature-flagged greenfield project creation mode |
+| `blaze scaffold` | Generate a project from a natural language goal |
+| `blaze scaffold-test` | Verify scaffold service detection, template composition, and config generation |
+| `blaze observe` | Launch a binary, detect readiness, and probe HTTP endpoints |
+| `blaze spawn` | Spawn a named agent with explicit goals |
+| `blaze agents` | Manage spawned agents |
+| `blaze radar` | Observe parallel agent work (awareness layer) |
+| `blaze transact` | Execute goals as a single atomic transaction |

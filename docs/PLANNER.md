@@ -4,6 +4,8 @@ How a sentence becomes a set of verified file changes. Verified against the 0.2.
 
 ## Overview
 
+*Diagram: from the goal to a verified result, with the one planning call, the critic skip, and the retry and repair loops.*
+
 ```mermaid
 flowchart TD
   G["Goal + workspace context<br/>(from the CLI)"] --> P["Prompt contract<br/>fixed rules, then goal"]

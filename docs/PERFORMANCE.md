@@ -17,10 +17,14 @@ All measurements were taken on one Mac (Apple M4 Max, 36 GB, macOS 27) using Ant
 | `blaze run "…"` add a function to a Python file (git repo) | 3.6–14 s | yes |
 | `blaze run "…"` edit a Swift package whose dependency is outside the repo | 5.7–21 s | yes, plus build |
 | Model-free (SwiftSyntax) edit with build, 0.2.4 | 690 ms (one run) | no |
+| Idle background service, release 0.2.5 (one sample, 75 s after start, no task running) | 13.9 MB resident, 3.9 MB physical footprint (`footprint`), 0.0% CPU, CPU time 0.02 s in 75 s, 2 threads, 12 open files | no |
+| Recovery after `kill -9` of the service (launchd `KeepAlive`) | new process within 4 s; the next command worked | no |
+| Workspace index of a 138-file repository (1.7 MB), 0.2.5 | 44 ms cold, 8–12 ms repeated | no |
+| `git worktree add` of that repository (the isolated copy) | 38 ms | no |
 | Download size | 13.3 MB | – |
 | Installed size | 35.8 MB (`blaze` 25.6 MB, `blaze-daemon` 12.0 MB) | – |
 
-Not measured for any release: daemon cold-start time as a separate figure, idle CPU and memory of the service, workspace-index time on a large repository, anchored-edit generation time on its own, and end-to-end time on large projects.
+Not measured: daemon cold-start time as a separate figure, behaviour after sleep and wake, repositories larger than a few hundred files, anchored-edit generation time on its own, and end-to-end time on large projects. Resident memory counts shared system libraries; use the physical footprint figure for what the service itself holds.
 
 ## 2. Development benchmark: effect of the 0.2.0 latency work
 

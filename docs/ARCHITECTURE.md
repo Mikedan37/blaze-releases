@@ -6,6 +6,8 @@ Everything here was checked against the source of releases 0.2.4 and 0.2.5 (they
 
 ## System diagram
 
+*Diagram: the CLI process, the IPC stack, the daemon and the external services, with the direction of each call.*
+
 ```mermaid
 flowchart TB
   user([Developer])
@@ -73,6 +75,8 @@ Reading the diagram:
 
 ## Life of a task
 
+*Diagram: from the command to a pending change, showing where the model-free and model-assisted paths split and rejoin.*
+
 ```mermaid
 flowchart TD
   A["blaze 'sentence'  or  blaze run 'sentence'"] --> B{"Command routing"}
@@ -107,6 +111,27 @@ flowchart TD
 ```
 
 The deterministic and model-assisted paths diverge at the "does the engine recognise the whole task?" decision, and converge at the scope audit and the pending diff. They share isolation, approval and rollback.
+
+### Isolation and approval
+
+*Diagram: the states of a change in a git repository, from the run to your working tree.*
+
+```mermaid
+stateDiagram-v2
+  [*] --> Working: blaze run (copy of HEAD + your uncommitted changes)
+  Working --> Discarded: Ctrl+C, a failed run, or the scope audit rejects it
+  Working --> Pending: checks pass (blaze diff shows it)
+  Pending --> Discarded: blaze undo
+  Pending --> Conflict: you edited a touched file after the run started
+  Conflict --> Applied: blaze approve --force
+  Conflict --> Pending: save or revert your edit, run again
+  Pending --> Applied: blaze approve (snapshot taken first)
+  Applied --> RolledBack: blaze rollback
+  Discarded --> [*]
+  RolledBack --> [*]
+```
+
+Outside a git repository there is no `Working` copy: the folder is edited in place, so there is no `Pending` state. `--direct` also edits in place and requires a clean tree.
 
 ### Steps in detail
 

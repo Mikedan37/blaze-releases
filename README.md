@@ -20,7 +20,7 @@ brew install blazeagent
 blaze setup
 ```
 
-`blaze setup` asks for your Anthropic API key (not echoed), saves it in `~/.blaze/credentials` (mode `0600`, readable only by you), installs and starts the background service as a launchd job, and checks that the model is reachable. It never prints the key and is safe to run again. Anthropic is the only supported model provider for the documented commands.
+`blaze setup` asks for your Anthropic API key (not echoed), asks Anthropic whether it is accepted (one free `GET /v1/models` request; a rejected key is not saved), saves it in `~/.blaze/credentials` (mode `0600`, readable only by you), installs and starts the background service as a launchd job, and confirms the model is reachable. Offline or behind a proxy: `blaze setup --skip-key-check`. It never prints the key and is safe to run again. Anthropic is the only supported model provider for the documented commands.
 
 First task, in any folder:
 
@@ -52,10 +52,23 @@ blaze rollback    # reverse a change you already approved
 
 `blaze "…"` and `blaze run "…"` are the same thing inside a git repository. Your working tree is untouched until `blaze approve`, and `git status` never shows Blaze's own state.
 
+Press Ctrl+C while a task is running to cancel it; the copy is discarded and your files are untouched.
+
+### Which command when
+
+| You want to | Use | What happens |
+|---|---|---|
+| Describe a change in a sentence | `blaze "…"` | In a git repository: the change is made in an isolated copy and waits for `blaze approve`. Elsewhere: the folder is edited in place. A change Blaze can make exactly (rename, add a property…) uses no model. |
+| The same, with options | `blaze run "…"` | Identical to the above; takes `--confirm` (show the plan first), `--direct` (edit your tree, clean tree required), `--model`. Use it in scripts. |
+| Fix a bug that tests can judge (Swift packages) | `blaze fix "…"` | A separate, longer loop: you agree which files it may change and which tests decide, it works in its own checkout, "done" means the tests pass with evidence, and it rolls back what it cannot verify. |
+| See a plan without changing anything | `blaze preview "…"` | Prints the plan. Nothing is written. |
+
+`blaze --help` is organised the same way: Getting started, Coding tasks, Reviewing changes, Running tasks, Service and usage, Advanced. Internal harness commands are hidden from it and not covered by these docs.
+
 Check the install, upgrade and remove:
 
 ```bash
-blaze --version                 # blaze 0.2.5 (f7d7460) built 2026-12-23
+blaze --version                 # blaze 0.2.6 (8513ed7) built 2026-12-23
 blaze doctor                    # service, key and workspace health
 brew upgrade blazeagent && blaze daemon restart
 blaze daemon uninstall          # removes the launchd job, keeps ~/.blaze
@@ -145,6 +158,8 @@ The Swift and Python examples above passed on the release archive; JavaScript an
 
 ## Architecture at a glance
 
+*Diagram: the `blaze` command, its model-free engine and isolation, the Unix-socket link to `blaze-daemon`, and the Anthropic API.*
+
 ```mermaid
 flowchart LR
   you([You]) --> cli["blaze<br/>AgentCLI"]
@@ -193,7 +208,7 @@ Details: [SECURITY.md](SECURITY.md).
 
 **Where is my key stored?** `~/.blaze/credentials`, mode `0600`. Only `blaze-daemon` reads it. Blaze does not print it or put it on a command line.
 
-**Does it send telemetry?** No telemetry or update check. The documented commands contact only `api.anthropic.com`, from the background service.
+**Does it send telemetry?** No telemetry or update check. The documented commands contact only `api.anthropic.com`: the background service for tasks, and `blaze setup` once to check your key.
 
 **Something is wrong.** [Troubleshooting](docs/TROUBLESHOOTING.md), then [open an issue](https://github.com/Mikedan37/blaze-releases/issues). For vulnerabilities use **Security → Report a vulnerability** on this repository (private reporting), not a public issue.
 

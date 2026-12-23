@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.6
+Found by testing every public command in an isolated install.
+- **`blaze preview` no longer changes your files.** It asked the service to execute the plan while printing "no changes made". It now asks for a plan only.
+- **Python and JavaScript requests that mention a function no longer hit a Swift-only tool.** "Add a docstring to the function a() in a.py" matched the add-a-method pattern: nothing was written to the Python file, the step was marked done and the run ended with "no source files changed" (in a JavaScript file it would have inserted a Swift method). The method, import, let-to-var and format tools now apply to `.swift` files only, and a tool that returns the file unchanged no longer counts as a finished step.
+- **`blaze setup` checks the key with Anthropic before saving it.** A well-formed but wrong key used to be saved and reported as "Ready"; the first task then failed. A rejected key is not saved; `--skip-key-check` is for offline use.
+- **Ctrl+C cancels an isolated run** and discards its copy. It used to detach and leave the service finishing into a copy nobody could approve.
+- **The scope audit understands "every m*.py file" / "each module"** instead of capping the change at three files and discarding the work.
+- `blaze usage` shows the service's real totals (it read files nothing wrote and told you to set a variable the service ignores).
+- `blaze status`, `ps`, `tasks`, `stop` and `resume` answer at once when the service is down instead of waiting 20 s to start it. `blaze run ""` is refused before any work. A mistyped command gets a suggestion only when it is plausible (`blaze deploy` no longer suggests `replay`).
+- `blaze --help` is organised by workflow (Getting started, Coding tasks, Reviewing changes, Running tasks, Service and usage, Advanced); internal harness commands are hidden but still work.
+- `blaze fix` keeps its records and checkouts under `$HOME`'s `.blaze`, like everything else, instead of the account's home.
+
 ## 0.2.5
 - **Local databases are encrypted with a per-user key.** The agent-memory database (and the consent store) in each project's `.blaze/` folder used one password compiled into every build, so anyone with the binary could open a copied database. They now use a random key generated on first use and kept in `~/.blaze/db.key` (mode `0600`). Existing databases are moved to the new key the first time they are opened: every record is copied (ids preserved) into a new database, verified from disk, and swapped in; if anything fails the original stays in place and keeps working, and a crash during the swap is repaired on the next open. You may see a few `BlazeDB` "signature verification" lines in the service log once per database during that first open; they are the expected probe of the old key.
 - Documentation: new pages for the architecture, IPC and BlazeBinary format, frameworks, planner and performance evidence; the README now has usage examples and a FAQ.
