@@ -8,6 +8,7 @@ runs*, and which are only *checks afterwards*. Blaze is **not a sandbox**: see "
 - **Your files.** Inside a git repository, `blaze "…"` and `blaze run` edit an isolated copy and wait for `blaze approve`; `blaze undo` discards it. Outside a git repository they edit in place.
 - **Your Anthropic API key.** `blaze setup` stores it in `~/.blaze/credentials` with mode `0600` (owner only). Blaze never prints it, never puts it on a command line and does not copy it into the launchd job when that file exists. Only `blaze-daemon` reads it.
 - **The network.** The documented commands (`blaze "…"`, `blaze run`, `blaze fix`) contact only the Anthropic API (`https://api.anthropic.com`), from the background service. There is no telemetry or update check. The experimental `blaze conv` (hidden from `--help`) calls Anthropic from the CLI process and sends your workspace's source for some actions; it uses an OpenAI-compatible host only when you set `BLAZE_ALLOW_OPENAI=1`. A request that names no model can go to a local Ollama server on `localhost:11434`. The service does not touch USB devices unless started with `BLAZE_HARDWARE=1`.
+- **Local databases.** Each project keeps an agent-memory database in its `.blaze/` folder (saved plans and goals, step results and compiler messages, run history, a log, resumable task state). Since 0.2.5 it is encrypted with a random per-user key kept in `~/.blaze/db.key` (mode `0600`, beside your API key). A copy of a project's `.blaze/` folder is unreadable without that file. Releases before 0.2.5 used one password that was the same in every build, which protected nothing; 0.2.5 moves existing databases to the per-user key on first use without losing records. See "Known limits".
 - **The local socket.** The CLI talks to `blaze-daemon` over a Unix socket (`/tmp/blaze_agent.sock`, mode `0600`, and the daemon checks the caller's user id), so only your user can reach it.
 - **Your disk.** Isolated copies go to `/tmp/blaze-beam/`, state to `~/.blaze` and a `.blaze/` folder (ignored by git) in each project, and `blaze fix` keeps a checkout under `~/.blaze/worktrees`.
 
@@ -69,6 +70,8 @@ Supported: the latest release only.
 
 ## Known limits
 
+- **Database encryption protects a copied `.blaze/` folder, not you.** The key is a file your user can read, so anything running as you can open the databases. If you delete `~/.blaze/db.key`, existing agent-memory databases cannot be opened: Blaze backs them up and starts with empty memory (your code is not affected). Do not back up `~/.blaze/db.key` into the same place as your project folders. Fragments of your source can appear in stored compiler messages, so treat `.blaze/` as sensitive.
+- The optional Radar board's database (off unless you use Radar) still uses a fixed password that is part of Radar's public source, so it is obfuscation, not protection. It holds agent names, task titles and file paths, not file contents.
 - The API key is stored in a file readable by your user. Anything running as you can read it. Use a key with a spend limit.
 - Binaries are ad-hoc signed, not notarized. Homebrew installs are not quarantined, so Gatekeeper does not block them; a browser-downloaded archive may need `xattr -d com.apple.quarantine blaze blaze-daemon`.
 - Blaze's checks show that files parse or build, not that a change is correct.

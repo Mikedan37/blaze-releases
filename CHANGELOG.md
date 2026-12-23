@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+- **Local databases are encrypted with a per-user key.** The agent-memory database (and the consent store) in each project's `.blaze/` folder used one password compiled into every build, so anyone with the binary could open a copied database. They now use a random key generated on first use and kept in `~/.blaze/db.key` (mode `0600`). Existing databases are moved to the new key the first time they are opened: every record is copied (ids preserved) into a new database, verified from disk, and swapped in; if anything fails the original stays in place and keeps working, and a crash during the swap is repaired on the next open. You may see a few `BlazeDB` "signature verification" lines in the service log once per database during that first open; they are the expected probe of the old key.
+- Documentation: new pages for the architecture, IPC and BlazeBinary format, frameworks, planner and performance evidence; the README now has usage examples and a FAQ.
+
 ## 0.2.4
 - **Every edit in a git repository now waits for `blaze approve`.** The model-free editing engine used to change your folder directly when you ran `blaze "task"`, and an explicit `blaze run` of a model-free edit finished inside the isolated copy and left nothing to approve (the edit was lost). Both now go through isolation and approval. Outside git the engine still edits in place.
 - **Your uncommitted changes are respected.** The isolated copy starts from your working tree, not only your last commit; only what the run changes is offered, and `blaze approve` refuses to overwrite a file you edited after the run started (`--force` overrides).

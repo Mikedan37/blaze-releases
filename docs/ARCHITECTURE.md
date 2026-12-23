@@ -1,60 +1,191 @@
-# How Blaze works
+# How Blaze works: architecture of a native Swift AI coding agent
 
-```
- you ──▶ blaze (CLI) ──unix socket──▶ blaze-daemon ──HTTPS──▶ Anthropic API
-            │                              │
-            │                              └─ plans, writes edits, checks results
-            └─ shows progress, the diff, approve / undo
+Blaze is two executables installed together by Homebrew, plus a set of Swift libraries linked into them. This page covers the whole system, the life of one task, and what the background service does. Related pages: [Frameworks](FRAMEWORKS.md), [IPC and BlazeBinary](IPC.md), [The planner](PLANNER.md).
+
+Everything here was checked against the source of releases 0.2.4 and 0.2.5 (they differ only in the database key). Where something exists in the code but is off, unused or legacy, it is labelled.
+
+## System diagram
+
+```mermaid
+flowchart TB
+  user([Developer])
+
+  subgraph cli["blaze · AgentCLI (user-facing process)"]
+    route["Command routing<br/>run · fix · setup · doctor · approve ..."]
+    syn["Model-free edit engine<br/>SwiftSyntax, 13 tools"]
+    iso["Workspace isolation<br/>git worktree + uncommitted overlay"]
+    audit["Scope audit<br/>after the run"]
+    review["diff · approve · undo · rollback<br/>+ snapshots"]
+  end
+
+  subgraph ipc["Interprocess communication"]
+    client["AgentDaemonClient"]
+    wire["BlazeShared<br/>wire types, framing, socket path"]
+    bb["BlazeBinary<br/>serialization"]
+    sock{{"Unix domain socket<br/>mode 0600, uid check"}}
+  end
+
+  subgraph daemon["blaze-daemon · AgentDaemon (launchd job)"]
+    srv["Socket server and request router"]
+    kit["AgentKit<br/>planner, runtime, tools"]
+    edit["BlazeEdit<br/>anchored edits"]
+    verify["Language-aware verification<br/>and repair"]
+    mem[("BlazeDB<br/>agent memory")]
+  end
+
+  subgraph ext["External and OS services"]
+    api[("Anthropic API<br/>HTTPS")]
+    launchd["launchd<br/>RunAtLoad + KeepAlive"]
+    git["git"]
+    fs[("Your working tree")]
+  end
+
+  user --> route
+  route --> syn
+  route --> iso
+  iso --> git
+  route --> client
+  client --> wire --> bb --> sock --> srv
+  srv --> kit
+  kit --> edit
+  kit --> verify
+  kit --> mem
+  kit -- "model calls" --> api
+  launchd -. "starts and restarts" .-> srv
+  kit -- "events and result" --> srv
+  srv --> sock
+  route --> audit --> review
+  review --> fs
 ```
 
-Two executables, installed together by Homebrew:
+Reading the diagram:
+
+- **Everything that edits your files goes through the isolated copy first** (inside git). `blaze approve` is the only step that writes to your working tree.
+- **Only the daemon talks to the model provider.** The CLI process makes no model call for `blaze "…"`, `blaze run` or `blaze fix`. (The experimental `blaze conv`, hidden from `--help`, calls the model from the CLI process.)
+- **Active components** in the diagram are all linked into the shipped binaries. Which libraries are essential, optional or legacy is in the [framework table](FRAMEWORKS.md).
+
+## The two executables
 
 | Binary | Role |
 |---|---|
-| `blaze` | The command you type. Parses arguments, runs a small model-free editing engine, shows progress and results, manages the service (`blaze daemon …`), applies or discards changes. |
-| `blaze-daemon` | A per-user background service (launchd job `com.blaze.agentdaemon`). Holds the model credentials, calls the model, plans and generates edits, runs the checks. |
+| `blaze` | The command you type. Parses arguments, routes the task, runs the model-free editing engine, creates the isolated copy, shows progress and results, runs the scope audit, applies or discards changes, manages the service (`blaze daemon …`). |
+| `blaze-daemon` | A per-user background service (launchd job `com.blaze.agentdaemon`). Holds the model credentials, plans and generates edits with AgentKit, writes them, runs the language checks, persists task state. |
 
-## How they talk
+## Life of a task
 
-- **Transport:** a Unix domain socket, `/tmp/blaze_agent.sock` (override `AGENTD_SOCKET_PATH`), mode `0600`. The daemon also checks the connecting process's user id, so only you can use it. Nothing listens on a network port.
-- **Wire format:** each message is a 4-byte little-endian length followed by a compact binary payload (BlazeBinary), at most 8 MiB. A request carries an id, a numeric request type and a typed body; a reply carries a success flag, a message and a typed body.
-- **One request per connection.** A long task streams progress frames on its connection before the final reply; the CLI polls task status on a second connection for the progress display. There is no version negotiation: `blaze doctor` warns when the running service is not the installed one.
-- **Service lifecycle:** `blaze setup` installs the launchd job (`RunAtLoad` and `KeepAlive`, so it starts at login and restarts if it exits). The service holds a lock (`~/.blaze/daemon.lock`), so there is only ever one. When a command needs the service and it is not running, the CLI first tries to start it (the launchd job, otherwise the `blaze-daemon` beside `blaze`); only if that fails does it say so and point to `blaze setup`.
+```mermaid
+flowchart TD
+  A["blaze 'sentence'  or  blaze run 'sentence'"] --> B{"Command routing"}
+  B -- "one unknown word" --> X["Refused, exit 64, 'did you mean'"]
+  B -- "known command" --> C["That command"]
+  B -- "task sentence" --> D{"Inside a git repository?"}
+  D -- "no" --> E["Model-free engine edits the folder in place"]
+  D -- "yes" --> F["Find repository root, keep the working subfolder"]
+  F --> G["git worktree of HEAD under /tmp/blaze-beam"]
+  G --> H["Overlay your uncommitted changes<br/>withhold untracked secrets and files over 10 MB<br/>record baseline commit"]
+  H --> I{"Does the model-free engine recognise the whole task?"}
+  I -- "yes" --> J["Deterministic SwiftSyntax edit, swift build"]
+  I -- "no" --> K["Index workspace, build context"]
+  K --> L["Plan request to daemon over the socket"]
+  L --> M["One schema-constrained planner call"]
+  M --> N["Per step: anchored edits, 2 tries"]
+  N -- "both fail" --> O["Labelled whole-file rewrite"]
+  N --> P["Language-aware check"]
+  O --> P
+  P -- "fails" --> Q["Retry or repair, up to 2 repair attempts, else revert"]
+  Q --> P
+  J --> R["Scope audit"]
+  P -- "passes" --> R
+  R -- "over the limit" --> S["Copy discarded"]
+  R -- "ok" --> T["Pending change: blaze diff"]
+  T --> U{"Your decision"}
+  U -- "approve" --> V{"Files edited since run started?"}
+  V -- "yes" --> W["Refused unless --force"]
+  V -- "no" --> Y["Snapshot, then apply to your tree"]
+  U -- "undo" --> Z["Copy discarded"]
+  Y --> AA["blaze rollback restores the snapshot"]
+```
 
-## What happens to a task
+The deterministic and model-assisted paths diverge at the "does the engine recognise the whole task?" decision, and converge at the scope audit and the pending diff. They share isolation, approval and rollback.
 
-1. **Route.** `blaze "…"` with a sentence is a task; a known command word (`doctor`, `run`, …) is that command. A single unknown word is refused, never run as a task.
-2. **Model-free first pass.** A deterministic editing engine built on SwiftSyntax (add a property or enum case, add a conformance or import, change a parameter, replace, remove, format) handles tasks it recognises exactly, with no model. Inside a git repository `blaze "task"` is the same as `blaze run "task"`: the engine runs in the isolated copy and its edit also waits for `blaze approve`. Outside git there is no copy to work in, so the engine edits the folder directly.
-3. **Isolate.** Inside a git repository, from the top level or any subfolder, Blaze finds the repository root and checks out `HEAD` as a worktree under `/tmp/blaze-beam/`, then copies in your uncommitted changes (modified and untracked files, your deletions; ignored files, untracked secrets such as dotenv files and keys, and untracked files over 10 MB stay out) and records that as the starting point. The work happens in the matching subfolder of the copy. Only what the run changes is offered for approval, and `blaze approve` refuses to overwrite a file you edited after the run started (`blaze approve --force` overrides). Relative `.package(path:)` dependencies are linked into the copy so Swift packages build. Outside git, edits happen in place.
-4. **Plan.** One model call turns the request into a short plan of file steps (`editFile`, `addFile`, `refactor`, …). The reply is constrained to a JSON schema, and the stable part of the prompt is marked for the API's prompt cache. A plan made only of concrete edits skips the extra "critic" call.
-5. **Edit.** For each step the model returns *anchored edits*: exact text to find and its replacement. Every `find` must occur exactly once and edits apply all-or-nothing. If anchors do not match, the model is told why and tries once more; only then is a whole-file rewrite used, and the result says so. A one-line request stays a one-line diff.
-6. **Check.** Each changed file is checked by its own language: Swift (`swift build` in a package, else `swiftc -parse`), Python (`ast.parse`), shell (`bash -n`), JavaScript (`node --check`), JSON (parsed). Other files are only checked to be non-empty and are reported as unchecked. A step whose build errors are in files of later edits is held and checked together with them. If the final check fails, up to two repair attempts follow, then the work is reverted.
-7. **Scope audit.** When the run finishes, the CLI compares the change with limits derived from your sentence (may files be created, deleted or renamed; how many files and lines). A run over the limits is discarded. This is a check on the result, not a sandbox: see [SECURITY.md](../SECURITY.md) for exactly what it does and does not cover.
-8. **Review.** `blaze diff` shows the change; `blaze approve` applies it to your tree; `blaze undo` discards a change that is still pending. To reverse a change you already approved, use `blaze rollback`.
+### Steps in detail
 
-`blaze fix "…"` is a second, separate engine: a tool-using loop that starts on the small model, may only write inside an agreed scope, treats the tests (not the model) as the judge of "done", and rolls back what it cannot verify. It uses its own checkout under `~/.blaze/worktrees` and keeps records in `~/.blaze/runs` (see `blaze runs`).
+1. **Route.** A sentence is a task. A known command word (`doctor`, `run`, …) is that command. A single word that is not a command (`blaze doctr`) is refused with a suggestion; it is never sent to the model.
+2. **Isolate (git only).** Blaze finds the repository root from any subfolder (`git rev-parse --show-toplevel`, never `/` or your home directory), checks out `HEAD` as a worktree under `/tmp/blaze-beam/<hash>/run-<id>`, and works in the same subfolder of the copy. Relative `.package(path:)` dependencies are linked into the copy so Swift packages build.
+3. **Preserve uncommitted work.** Modified and untracked (not ignored) files are copied into the worktree and your deletions are applied, then the state is recorded as a baseline commit so the diff shows only what the run changed. **Not copied:** ignored files; untracked files that look like secrets (dotenv files, keys, certificates, `id_*`, anything under `.git` or `.ssh`); untracked files over 10 MB. Blaze prints which ones it left out.
+4. **Model-free engine.** A deterministic engine built on SwiftSyntax handles tasks it recognises exactly: rename, replace, add a property, enum case, conformance, import or parameter, change a method body or keyword, format, remove. It builds the result (falling back to a syntax-only check, labelled as such) and reverts on failure. If the task is not wholly recognised it hands over to the model path. In git this engine runs in the isolated copy, so even a model-free edit waits for `blaze approve`. Outside git it edits the folder directly.
+5. **Plan and edit (model path).** See [The planner](PLANNER.md). One model call produces a short plan of file steps; each step is applied as anchored find/replace edits, retried once with the failure reason, and only then rewritten whole, labelled as such.
+6. **Check.** Each changed file is checked by its language (see [The planner](PLANNER.md#verification-and-repair)): Swift package → `swift build`, otherwise `swiftc -parse`; Python → `ast.parse`; shell → `bash -n`; JavaScript → `node --check`; JSON parsed; anything else is reported as unchecked. A step whose build errors lie in files of later edits is held and checked together with them. If the final check fails there are up to two repair attempts, then the work is reverted.
+7. **Scope audit.** After the run the CLI compares the diff with limits derived from your sentence (may files be created, deleted or renamed; how many files and lines). A run over the limits is discarded. This is a check on the result, not a sandbox; see [SECURITY.md](../SECURITY.md).
+8. **Review.** `blaze diff` shows the change. `blaze approve` snapshots the files it will overwrite, applies the change, and refuses if a file it touches was edited after the run started (`--force` overrides). `blaze undo` discards a pending change. `blaze rollback` reverses an approved one from the snapshot.
+
+### `blaze "task"`, `blaze run` and `blaze fix`
+
+| | `blaze "task"` | `blaze run "task"` | `blaze fix "…"` |
+|---|---|---|---|
+| In a git repository | Same as `blaze run` | Isolated worktree, waits for `approve` | Its own checkout under `~/.blaze/worktrees` |
+| Outside git | Model-free engine edits in place; a task it cannot do exactly is handed to `blaze run` | Edits in place | Uses its own checkout, see `blaze fix --help` |
+| Engine | Model-free first, then planner | Planner (the model-free engine is tried first inside the copy) | A separate tool-using loop |
+| Model | Sonnet-class | Sonnet-class | Starts on the small (Haiku-class) model, escalates once |
+| Who decides "done" | Language checks | Language checks | The tests: "done" is re-run and must have evidence |
+| Writes limited to | The workspace | The workspace | A scope shown to you and agreed before it starts |
+
+`blaze fix` is documented in [CLI.md](CLI.md). It keeps records of each run in `~/.blaze/runs` (`blaze runs`).
+
+## What the Blaze daemon does
+
+`blaze-daemon` is a per-user background service. launchd starts it at login and restarts it if it exits (`RunAtLoad`, `KeepAlive`); a lock file (`~/.blaze/daemon.lock`) guarantees one instance.
+
+**It is responsible for:**
+
+- Listening on the Unix socket and checking that the caller is you.
+- Holding the Anthropic credentials (from `~/.blaze/credentials`, or `ANTHROPIC_API_KEY` in its environment) and making every model call for the documented commands.
+- Planning, executing steps, writing files atomically, running the language checks and repair.
+- Persisting plan, step and state-machine progress in an embedded database so a task can be resumed (`blaze resume`).
+- Task status (`getTaskStatus`) and progress events for the CLI.
+- Optional features: the Radar board (off unless asked) and hardware support (off unless started with `BLAZE_HARDWARE=1`).
+
+**It does not:** do the isolation, approval, diff or rollback (those are in the CLI), serve any network port, or run anything as another user.
+
+**Startup and restart.** When a command needs the service and it is not running, the CLI first tries to start it (the launchd job, otherwise the `blaze-daemon` beside `blaze`) and only then reports an error and points to `blaze setup`. `blaze doctor` answers without starting it. Models load on first use, so an idle service does no model work. Idle CPU and memory were not measured for this release; no figure is claimed.
+
+**Recovery.** A task detached with Ctrl-C keeps running in the daemon and can be resumed. A crashed run is marked stale by a write-ahead journal in `<project>/.blaze/`. The client does not retry a failed request in a loop; it restarts the service once if the failure looks recoverable.
+
+**Upgrades.** There is no version negotiation on the socket. After `brew upgrade` the old service keeps running until `blaze daemon restart`; `blaze doctor` warns when the running service is not the installed one, and the client says "restart the daemon" if it receives a reply in a shape it does not recognise.
 
 ## Models
 
-Planning and editing use `claude-sonnet-5-5`; judgements and `blaze fix` start on `claude-haiku-5-5`; a large tier is `claude-opus-5-5`. The ids are set in one place and can be overridden with `BLAZE_CLAUDE_MODEL`, `BLAZE_CLAUDE_CHEAP_MODEL` and `BLAZE_CLAUDE_LARGE_MODEL`.
+Planning and editing use `claude-sonnet-5-5`; judgements and `blaze fix` start on `claude-haiku-5-5`; a large tier is `claude-opus-5-5`. The ids live in one place in the source (a retired id once silently broke planning when it was hard-coded in several packages) and can be overridden with `BLAZE_CLAUDE_MODEL`, `BLAZE_CLAUDE_CHEAP_MODEL` and `BLAZE_CLAUDE_LARGE_MODEL`. The only supported provider for the documented commands is Anthropic; a request that names no model can fall back to a local Ollama server on `localhost:11434`.
 
 ## What is stored, and where
 
 | Path | Contents |
 |---|---|
 | `~/.blaze/credentials` | Your API key, mode `0600` |
+| `~/.blaze/db.key` | Random key for the local databases, mode `0600` (0.2.5+) |
 | `~/.blaze/daemon.lock` | The running service's process id |
-| `~/.blaze/logs/` | Service stdout/stderr |
+| `~/.blaze/logs/` | Service stdout and stderr |
 | `~/.blaze/runs/`, `~/.blaze/worktrees/` | Records and checkouts for `blaze fix` |
 | `~/.blaze/anchored.log` | One line per edit: `APPLIED` or `FALLBACK` and why |
 | `~/Library/LaunchAgents/com.blaze.agentdaemon.plist` | The launchd job (written by `blaze setup`) |
 | `/tmp/blaze-beam/` | Isolated checkouts for `blaze run` |
-| `<project>/.blaze/` | Per-project state: run journal, snapshots for rollback, pending change. Ignored by git from the first run |
+| `<project>/.blaze/` | Run journal, snapshots for rollback, pending change, agent memory database (encrypted with the per-user key). Ignored by git from the first run |
 
 ## Network
 
-The documented commands (`blaze "…"`, `run`, `fix`) send requests only to the Anthropic API, from the service. The experimental `blaze conv` (hidden from `--help`) calls the model from the CLI process itself, with the same key and a current model id; it never uses an OpenAI-compatible host unless `BLAZE_ALLOW_OPENAI=1`. Requests that name no model can go to a local Ollama server (`http://localhost:11434`). Other operator commands (Cursor integration and similar) are not covered by these docs' guarantees. Hardware support (USB serial boards) is off unless the service is started with `BLAZE_HARDWARE=1`; with it off the service never looks at USB devices.
+The documented commands (`blaze "…"`, `run`, `fix`) send requests only to the Anthropic API, from the service. There is no telemetry or update check. The experimental `blaze conv` (hidden) calls Anthropic from the CLI process and uses an OpenAI-compatible host only with `BLAZE_ALLOW_OPENAI=1`. Other operator commands (Cursor integration and similar) are not covered by these docs' guarantees.
+
+## What Blaze does not guarantee
+
+- It is not an operating-system sandbox and does not confine network access. Build and test commands run project code with your privileges.
+- Model output can be wrong; successful compilation does not prove correct behaviour.
+- Selected source files and build/test output are sent to Anthropic. Protected-file rules do not detect a secret written into a source file.
+- Git isolation is not security isolation. Outside git there is no approval step.
+- A change applied while you edit the same file is refused, but only for files the change touches.
+- Supported: macOS 15+ on Apple Silicon, Anthropic models. Experimental or unverified: `blaze conv`, Cursor integration commands, Radar, hardware support.
+
+The precise list of what is enforced while Blaze runs, what is checked afterwards and what is not confined is in [SECURITY.md](../SECURITY.md).
 
 ## Optional: Radar
 
-Radar is a shared "whiteboard" for several agents working in one repository. It is off for ordinary runs. Enable it per run with `--radar` or with `BLAZE_RADAR_SYNC=1`.
+Radar is a shared "whiteboard" for several agents working in one repository. It is off for ordinary runs (enable per run with `--radar` or `BLAZE_RADAR_SYNC=1`). It is hosted in the same daemon and uses wire request types 23–29.

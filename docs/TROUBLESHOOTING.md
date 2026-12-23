@@ -12,6 +12,10 @@ Start with `blaze doctor`. It prints what is wrong and the command that fixes it
 | After `brew upgrade`, behaviour did not change | The old service is still running. | `blaze daemon restart` |
 | `blaze` runs an old build | Another `blaze` earlier in `PATH` shadows Homebrew's. | `which -a blaze`; remove the other one |
 | A Swift task is slow the first time | A cold `swift build` in the isolated copy. | Wait; later runs reuse the build |
+| `Not applied: N files were changed after this run started` | You edited a file the change also touches, and applying would replace your version. | Save or revert your edit and run again, or `blaze approve --force` to replace it |
+| `The running daemon does not speak the same protocol as this blaze` | The service was not restarted after an upgrade. | `blaze daemon restart` |
+| `BlazeDB … Layout signature verification failed` in `~/.blaze/logs/daemon.stderr.log`, once per project after upgrading to 0.2.5 | The service probed an older agent-memory database with the new key before moving it to the per-user key. Expected, one time. | Nothing; the next line says how many records were moved |
+| Agent memory (saved plans, history) is empty after deleting files in `~/.blaze` | `~/.blaze/db.key` was removed, so older databases could not be opened. Blaze backed them up (`.blaze/.agentkit.db.corrupted.*`) and started fresh. Your code is not affected. | Restore `db.key` from a backup if you have one; otherwise nothing is needed |
 
 ## Commands
 
@@ -31,8 +35,6 @@ rm -rf ~/.blaze            # also deletes your saved key and run history
 brew install blazeagent && blaze setup
 ```
 
-| `Not applied: N files were changed after this run started` | You edited a file the change also touches, and applying would replace your version. | Save or revert your edit and run again, or `blaze approve --force` to replace it |
-| `The running daemon does not speak the same protocol as this blaze` | The service was not restarted after an upgrade. | `blaze daemon restart` |
 
 ## Undo
 
