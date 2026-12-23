@@ -15,10 +15,11 @@ It runs as a small command-line tool (`blaze`) plus a persistent per-user backgr
 Requires macOS 15 or later on Apple Silicon, and an **Anthropic API key** (you pay Anthropic for model usage; Blaze includes no key and no subscription). You do not need Swift or Xcode.
 
 ```bash
-brew tap mikedan37/tools
-brew install blazeagent
+brew install mikedan37/tools/blazeagent
 blaze setup
 ```
+
+Installing by the full name taps the repository and, on Homebrew 7 and later, trusts this one formula. (If you ran `brew tap mikedan37/tools` first, a plain `brew install blazeagent` is refused as "untrusted tap" on those versions: run `brew trust --formula mikedan37/tools/blazeagent`, or use the command above.)
 
 `blaze setup` asks for your Anthropic API key (not echoed), asks Anthropic whether it is accepted (one free `GET /v1/models` request; a rejected key is not saved), saves it in `~/.blaze/credentials` (mode `0600`, readable only by you), installs and starts the background service as a launchd job, and confirms the model is reachable. Offline or behind a proxy: `blaze setup --skip-key-check`. It never prints the key and is safe to run again. Anthropic is the only supported model provider for the documented commands.
 
