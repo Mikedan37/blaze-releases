@@ -17,17 +17,17 @@ brew tap mikedan37/tools
 brew install blazeagent
 ```
 
-The install starts a background service (`com.blaze.agentdaemon`) that does the model calls. You do not need Swift or Xcode to install or run Blaze.
+Blaze runs a small background service (`com.blaze.agentdaemon`, started below) that makes the model calls. You do not need Swift or Xcode to install or run Blaze.
 
 ## Set up your model key
 
-Blaze calls the Anthropic API. Save your key where the service can read it, then restart the service:
+Blaze calls the Anthropic API. Save your key where the service can read it, then install and start the service:
 
 ```bash
 mkdir -p ~/.blaze
 printf 'anthropic_api_key=%s\n' "PASTE_YOUR_KEY_HERE" > ~/.blaze/credentials
 chmod 600 ~/.blaze/credentials
-blaze daemon restart
+blaze daemon install && blaze daemon start
 blaze doctor
 ```
 
@@ -63,7 +63,7 @@ Swift packages with `.package(path: "../Sibling")` dependencies build in the iso
 
 ## Measured
 
-Apple Silicon Mac, release build 0.2.0, Anthropic Sonnet 5.5 through the background service, one run each from a clean install in a scratch home directory. Model time is included.
+Apple Silicon Mac, release build 0.2.1, Anthropic Sonnet 5.5 through the background service, one run each from a clean install in a scratch home directory. Model time is included.
 
 | | Time |
 |---|---|
