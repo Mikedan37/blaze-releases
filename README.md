@@ -6,7 +6,7 @@ Say what should change; Blaze plans it, edits the files, checks the result, and 
 blaze "Create hello.txt with hello world and a Python script that prints it"
 ```
 
-This repository holds the prebuilt binaries and release notes. Blaze's source is private.
+This repository holds the prebuilt binaries, release notes and documentation. Blaze's source is private.
 
 ## Install
 
@@ -15,36 +15,27 @@ Requires macOS 15 or later on Apple Silicon.
 ```bash
 brew tap mikedan37/tools
 brew install blazeagent
+blaze setup
 ```
 
-Blaze runs a small background service (`com.blaze.agentdaemon`, started below) that makes the model calls. You do not need Swift or Xcode to install or run Blaze.
-
-## Set up your model key
-
-Blaze calls the Anthropic API. Save your key where the service can read it, then install and start the service:
+`blaze setup` asks for your Anthropic API key (not echoed), keeps it in `~/.blaze/credentials` readable only by you, installs and starts the background service that makes the model calls, and checks that the model is reachable. It never prints the key and is safe to run again. You do not need Swift or Xcode.
 
 ```bash
-mkdir -p ~/.blaze
-printf 'anthropic_api_key=%s\n' "PASTE_YOUR_KEY_HERE" > ~/.blaze/credentials
-chmod 600 ~/.blaze/credentials
-blaze daemon install && blaze daemon start
-blaze doctor
+blaze doctor      # service, key and workspace health
 ```
-
-`blaze doctor` should show the daemon reachable and the cloud model on. Blaze never prints the key.
 
 ## Use it
 
 ```bash
 cd my-project
-blaze "Add a subtract(a, b) function to calc.py"   # plan, edit, check
-blaze run "Add a subtract(a, b) function to calc.py"   # in a git repo: edits an isolated copy
+blaze "Add a subtract(a, b) function to calc.py"       # plan, edit, check
+blaze run "Add a subtract(a, b) function to calc.py"   # at a repo's top level: edits an isolated copy
 blaze diff       # see the pending change
 blaze approve    # apply it
 blaze undo       # discard it
 ```
 
-In a git repository `blaze run` works in an isolated copy and waits for `blaze approve`. In a folder that is not a git repository it edits in place. `blaze --help` lists every command; `blaze <command> --help` documents each one.
+At the top level of a git repository `blaze run` works in an isolated copy and waits for `blaze approve`; the copy and Blaze's own state never show up in `git status`. In a subfolder of a repository, or a folder that is not a git repository, it edits in place and says so (`git diff` shows the change, `git restore .` undoes it). A single word that is not a command (`blaze doctr`) is refused with a suggestion instead of being run as a task. `blaze --help` lists commands; `blaze <command> --help` documents each one.
 
 ## What it checks
 
@@ -63,18 +54,33 @@ Swift packages with `.package(path: "../Sibling")` dependencies build in the iso
 
 ## Measured
 
-Apple Silicon Mac, release build 0.2.1, Anthropic Sonnet 5.5 through the background service, one run each from a clean install in a scratch home directory. Model time is included.
+Apple Silicon Mac, release 0.2.2, Anthropic Sonnet 5.5, run from the downloaded archive in an isolated home directory with no Blaze source, daemon or configuration present. Model time is included, so task times vary with the API and the Mac's load.
 
 | | Time |
 |---|---|
-| `blaze --version`, `blaze --help` | 13 ms |
-| Service ready after start | 0.11 s |
-| `blaze doctor` | 24 ms |
-| `blaze "…"`: create a text file and a Python script that prints it | 6.4 s |
-| `blaze run "…"`: add a function to a Python file (git repo) | 4.9 s |
-| `blaze run "…"`: edit a Swift package with a local path dependency | 7.2 s |
+| `blaze --version`, `blaze --help` | under 15 ms |
+| `blaze doctor` with no service running | 0.1 s (it said `blaze setup`) |
+| `blaze setup` (install job, save key, start service, confirm model) | 11.5 s |
+| `blaze "…"`: create a text file and a Python script that prints it | 6.5 s and 8.6–18 s on later runs |
+| `blaze run "…"`: add a function to a Python file (git repo) | 3.6–14 s |
+| `blaze run "…"`: edit a Swift package whose dependency is outside the repo | 5.7–21 s |
 
-Download 13.9 MB; installed 36 MB.
+Download 13.3 MB; installed 35.8 MB.
+
+## Upgrade, restart, remove
+
+```bash
+brew upgrade blazeagent && blaze daemon restart   # the running service keeps the old version until restarted; blaze doctor says so
+blaze daemon uninstall                            # remove the background service (keeps ~/.blaze)
+brew uninstall blazeagent
+```
+
+## Documentation
+
+- [Command reference](docs/CLI.md)
+- [How Blaze works](docs/ARCHITECTURE.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Security](SECURITY.md) · [Licensing status](LICENSING.md) · [Changelog](CHANGELOG.md)
 
 ## Limits
 
@@ -82,7 +88,8 @@ Download 13.9 MB; installed 36 MB.
 - Needs an Anthropic API key and network access for every task.
 - A cold Swift build in the isolated copy can take a minute or more on a large package.
 - Review the diff before you approve. Checks show the files parse or build, not that the change is what you meant.
+- Binaries are ad-hoc signed, not notarized.
 
 ## Releases
 
-Each release lists the commit of every component in `PROVENANCE.txt` inside the archive. Verify a download with the `.sha256` file shown in the formula.
+Each release archive contains `PROVENANCE.txt`: the commit of every component and the toolchain. Every listed commit is on a remote, so the release can be rebuilt from source by its owner. Verify a download with the `.sha256` file in the release or the checksum in the Homebrew formula.
