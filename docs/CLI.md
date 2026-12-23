@@ -1,6 +1,6 @@
 # Command reference
 
-Generated from `blaze --help` of release 0.2.3. `blaze <command> --help` is always the authority for your installed version.
+Generated from `blaze --help` of release 0.2.4. `blaze <command> --help` is always the authority for your installed version.
 
 A **task** is a sentence: `blaze "describe the change"`. Anything that is a single word and not a command is refused rather than run as a task, so a typo never reaches the model.
 
@@ -109,10 +109,12 @@ OPTIONS:
 ```text
 OVERVIEW: Apply pending changes (same as apply)
 
-USAGE: blaze approve [--workspace <workspace>]
+USAGE: blaze approve [--workspace <workspace>] [--force]
 
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
+  --force                 Apply even if files the change touches were edited
+                          after it was made (your edits to them are replaced)
   --version               Show the version.
   -h, --help              Show help information.
 ```

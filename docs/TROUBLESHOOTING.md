@@ -31,9 +31,12 @@ rm -rf ~/.blaze            # also deletes your saved key and run history
 brew install blazeagent && blaze setup
 ```
 
+| `Not applied: N files were changed after this run started` | You edited a file the change also touches, and applying would replace your version. | Save or revert your edit and run again, or `blaze approve --force` to replace it |
+| `The running daemon does not speak the same protocol as this blaze` | The service was not restarted after an upgrade. | `blaze daemon restart` |
+
 ## Undo
 
-`blaze undo` discards a change that is still pending (before `blaze approve`). To reverse a change you already approved, run `blaze rollback`. `blaze run` checks out your last commit, so commit or stash edits to files the task will touch before approving.
+`blaze undo` discards a change that is still pending (before `blaze approve`). To reverse a change you already approved, run `blaze rollback`. `blaze run` starts from your working tree, including uncommitted changes, and only offers what the run changed.
 
 ## Where a bad edit came from
 

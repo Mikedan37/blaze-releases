@@ -35,7 +35,7 @@ blaze approve    # apply it
 blaze undo       # discard it
 ```
 
-Inside a git repository, from the top level or any subfolder, `blaze run` works in an isolated copy of the repository and waits for `blaze approve`; the copy and Blaze's own state never show up in `git status`. In a folder that is not a git repository it edits in place. A single word that is not a command (`blaze doctr`) is refused with a suggestion instead of being run as a task. `blaze --help` lists commands; `blaze <command> --help` documents each one.
+Inside a git repository, from the top level or any subfolder, `blaze "…"` and `blaze run "…"` work in an isolated copy of the repository (your uncommitted changes included) and wait for `blaze approve`; the copy and Blaze's own state never show up in `git status`. In a folder that is not a git repository it edits in place. A single word that is not a command (`blaze doctr`) is refused with a suggestion instead of being run as a task. `blaze --help` lists commands; `blaze <command> --help` documents each one.
 
 ## What it checks
 
@@ -87,6 +87,7 @@ brew uninstall blazeagent
 - macOS 15+ on Apple Silicon only.
 - Needs an Anthropic API key and network access for every task.
 - A cold Swift build in the isolated copy can take a minute or more on a large package.
+- Blaze is not a sandbox: see [SECURITY.md](SECURITY.md) for what is enforced and what is only checked afterwards.
 - Review the diff before you approve. Checks show the files parse or build, not that the change is what you meant.
 - Binaries are ad-hoc signed, not notarized (see [SECURITY.md](SECURITY.md)).
 

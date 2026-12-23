@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.4
+- **Every edit in a git repository now waits for `blaze approve`.** The model-free editing engine used to change your folder directly when you ran `blaze "task"`, and an explicit `blaze run` of a model-free edit finished inside the isolated copy and left nothing to approve (the edit was lost). Both now go through isolation and approval. Outside git the engine still edits in place.
+- **Your uncommitted changes are respected.** The isolated copy starts from your working tree, not only your last commit; only what the run changes is offered, and `blaze approve` refuses to overwrite a file you edited after the run started (`--force` overrides).
+- The daemon client now says "restart the daemon" when it receives a reply in a shape it does not recognise (a daemon left running across an upgrade), and shows the daemon's own message when it refuses a request, instead of "AgentDaemon is not available".
+- Repair no longer skips the real fix attempt for common compile errors in favour of a refactor tool that could not run, and the planner is no longer told about that tool.
+- Hardware (USB board) discovery, tools and fast path are off unless the service runs with `BLAZE_HARDWARE=1`; before, the service listed USB devices every two seconds and opened any it recognised.
+- `blaze conv` (experimental) is hidden from `--help`, uses the current model id, reports HTTP errors instead of silently falling back, and uses an OpenAI-compatible host only with `BLAZE_ALLOW_OPENAI=1`.
+- **Secrets stay out of the isolated copy.** Untracked files that look like secrets (dotenv files, keys, certificates, `id_*`, anything under `.git` or `.ssh`) and untracked files over 10 MB are not copied in, and Blaze says which. Ignored files were never copied.
+- **The model's file-reading tool refuses secret files**, the same rule that already stopped it writing them. `blaze fix` could previously be asked to read an untracked dotenv file in its checkout.
+- `SECURITY.md` now states what the model receives, what is enforced while Blaze runs, and what the post-run scope audit does and does not do (it is a check on the result, not a sandbox).
+- The release script can sign with a Developer ID and notarize (opt in); `PROVENANCE.txt` records how, and the SHA-256 of each shipped binary.
+
 ## 0.2.3
 - **`blaze run` works from any folder inside a git repository.** Blaze finds the repository root, isolates the whole repository, and does the work in the same subfolder of the copy; `blaze approve` and `blaze rollback` map changes back by repository-relative path. Before, only a folder with its own `.git` was isolated and a subfolder was edited in place.
 - Rollback snapshots restore correctly when the project path goes through a symlink (for example `/tmp`).
