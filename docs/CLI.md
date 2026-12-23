@@ -1,6 +1,6 @@
 # Command reference
 
-Generated from `blaze --help` of release 0.2.2. `blaze <command> --help` is always the authority for your installed version.
+Generated from `blaze --help` of release 0.2.3. `blaze <command> --help` is always the authority for your installed version.
 
 A **task** is a sentence: `blaze "describe the change"`. Anything that is a single word and not a command is refused rather than run as a task, so a typo never reaches the model.
 
@@ -8,7 +8,7 @@ A **task** is a sentence: `blaze "describe the change"`. Anything that is a sing
 |---|---|
 | `blaze setup` | One-time setup: model key and background service |
 | `blaze "<task>"` | Plan, edit and check a change |
-| `blaze run "<task>"` | Same; at the top level of a git repository it edits an isolated copy |
+| `blaze run "<task>"` | Same; inside a git repository it edits an isolated copy |
 | `blaze diff` / `approve` / `undo` | Review, apply or discard the pending change |
 | `blaze fix "<what should be different>"` | Fix with an evidence report |
 | `blaze runs` | Past runs |

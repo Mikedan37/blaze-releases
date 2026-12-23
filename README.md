@@ -29,13 +29,13 @@ blaze doctor      # service, key and workspace health
 ```bash
 cd my-project
 blaze "Add a subtract(a, b) function to calc.py"       # plan, edit, check
-blaze run "Add a subtract(a, b) function to calc.py"   # at a repo's top level: edits an isolated copy
+blaze run "Add a subtract(a, b) function to calc.py"   # in a git repo: edits an isolated copy
 blaze diff       # see the pending change
 blaze approve    # apply it
 blaze undo       # discard it
 ```
 
-At the top level of a git repository `blaze run` works in an isolated copy and waits for `blaze approve`; the copy and Blaze's own state never show up in `git status`. In a subfolder of a repository, or a folder that is not a git repository, it edits in place and says so (`git diff` shows the change, `git restore .` undoes it). A single word that is not a command (`blaze doctr`) is refused with a suggestion instead of being run as a task. `blaze --help` lists commands; `blaze <command> --help` documents each one.
+Inside a git repository, from the top level or any subfolder, `blaze run` works in an isolated copy of the repository and waits for `blaze approve`; the copy and Blaze's own state never show up in `git status`. In a folder that is not a git repository it edits in place. A single word that is not a command (`blaze doctr`) is refused with a suggestion instead of being run as a task. `blaze --help` lists commands; `blaze <command> --help` documents each one.
 
 ## What it checks
 
@@ -54,7 +54,7 @@ Swift packages with `.package(path: "../Sibling")` dependencies build in the iso
 
 ## Measured
 
-Apple Silicon Mac, release 0.2.2, Anthropic Sonnet 5.5, run from the downloaded archive in an isolated home directory with no Blaze source, daemon or configuration present. Model time is included, so task times vary with the API and the Mac's load.
+Apple Silicon Mac, releases 0.2.2 and 0.2.3, Anthropic Sonnet 5.5, run from the downloaded archive in an isolated home directory with no Blaze source, daemon or configuration present. Model time is included, so task times vary with the API and the Mac's load.
 
 | | Time |
 |---|---|
@@ -88,7 +88,7 @@ brew uninstall blazeagent
 - Needs an Anthropic API key and network access for every task.
 - A cold Swift build in the isolated copy can take a minute or more on a large package.
 - Review the diff before you approve. Checks show the files parse or build, not that the change is what you meant.
-- Binaries are ad-hoc signed, not notarized.
+- Binaries are ad-hoc signed, not notarized (see [SECURITY.md](SECURITY.md)).
 
 ## Releases
 

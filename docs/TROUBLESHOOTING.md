@@ -31,6 +31,10 @@ rm -rf ~/.blaze            # also deletes your saved key and run history
 brew install blazeagent && blaze setup
 ```
 
+## Undo
+
+`blaze undo` discards a change that is still pending (before `blaze approve`). To reverse a change you already approved, run `blaze rollback`. `blaze run` checks out your last commit, so commit or stash edits to files the task will touch before approving.
+
 ## Where a bad edit came from
 
 `~/.blaze/anchored.log` has one line per edit: `APPLIED attempt=1 …` is the normal case. `FALLBACK …` means the targeted edit could not be applied twice and the file was rewritten whole; read that diff carefully.

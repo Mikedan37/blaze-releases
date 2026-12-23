@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3
+- **`blaze run` works from any folder inside a git repository.** Blaze finds the repository root, isolates the whole repository, and does the work in the same subfolder of the copy; `blaze approve` and `blaze rollback` map changes back by repository-relative path. Before, only a folder with its own `.git` was isolated and a subfolder was edited in place.
+- Rollback snapshots restore correctly when the project path goes through a symlink (for example `/tmp`).
+- The Homebrew service name `blaze-daemon` is recognised by the "don't start a second daemon" check.
+- Interactive `blaze setup` is covered by a test that drives a real terminal: the key is not echoed, a wrong key saves nothing, the file is mode 0600.
+- Each archive now includes `THIRD_PARTY_NOTICES.txt` (license and NOTICE text of the Apache-2.0 and MIT packages Blaze is built with).
+- `blaze` runs the installed (Homebrew) build everywhere except inside Blaze's own development checkouts, so a development build cannot shadow the release on the developer's machine.
+- Failed anchored edits are covered by tests: a miss is retried once with the reason, a batch with one bad anchor changes nothing, an empty edit list counts as a failure, and a whole-file rewrite is labelled.
+
 ## 0.2.2
 - `blaze setup`: one command to save your key (hidden prompt, or `--key-stdin`), install and start the background service, and confirm the cloud model is on. Safe to run again.
 - `blaze daemon uninstall` removes the launchd job (keeps `~/.blaze`).
