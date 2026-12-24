@@ -188,7 +188,7 @@ OPTIONS:
 
 ### `blaze demo`
 
-**Status:** Not verified.
+**Status:** Found misleading in 0.2.8: it reports "partially ready" even with a working key. Use `blaze doctor`. Hidden from help in the next release.
 
 ```text
 OVERVIEW: Run a guided demo to verify Blaze works end-to-end
@@ -331,7 +331,7 @@ OPTIONS:
 
 ### `blaze edit`
 
-**Status:** Not verified.
+**Status:** Works (verified 0.2.8). Edits your working tree directly with no isolated copy and no `approve` step, so use it in a clean git tree.
 
 ```text
 OVERVIEW: Iterative edit loop — plan, execute, verify, repair until green
@@ -606,7 +606,7 @@ OPTIONS:
 
 ### `blaze watch`
 
-**Status:** Not verified.
+**Status:** Found in 0.2.8: it does not see a `blaze run` working in its isolated copy ("No active tasks"). Use `blaze ps` and `blaze stop`. Hidden from help in the next release.
 
 ```text
 OVERVIEW: Stream live execution events from a running task
