@@ -1,6 +1,6 @@
 # Command reference
 
-Generated from the `--help` output of release 0.2.8. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
+Generated from the `--help` output of release 0.2.9. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
 
 A **task** is a sentence: `blaze "describe the change"`. A single word that is not a command is refused with a suggestion, so a typo never reaches the model. `blaze run`, `blaze fix` and `blaze "…"` are compared in the [README](../README.md#which-command-when).
 
@@ -42,7 +42,6 @@ GETTING STARTED SUBCOMMANDS:
   doctor                  Check workspace health
   init                    Initialize local Blaze config and wrapper for this
                           repo
-  demo                    Run a guided demo to verify Blaze works end-to-end
 
 CODING TASKS SUBCOMMANDS:
   run                     Plan and execute a goal
@@ -50,8 +49,8 @@ CODING TASKS SUBCOMMANDS:
                           verifies it, and shows the evidence
   preview                 Preview an execution plan without running it
   plan                    Generate a work plan from a natural language goal
-  edit                    Iterative edit loop — plan, execute, verify, repair
-                          until green
+  edit                    Iterative edit loop on your working tree (no isolated
+                          copy): plan, execute, verify, repair until green
   simulate                Predict the impact of a goal without executing
                           anything
   suggest                 Scan workspace and suggest improvements
@@ -186,25 +185,11 @@ OPTIONS:
   -h, --help              Show help information.
 ```
 
-### `blaze demo`
-
-**Status:** Found misleading in 0.2.8: it reports "partially ready" even with a working key. Use `blaze doctor`. Hidden from help in the next release.
-
-```text
-OVERVIEW: Run a guided demo to verify Blaze works end-to-end
-
-USAGE: blaze demo
-
-OPTIONS:
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
 ## Coding Tasks
 
 ### `blaze run`
 
-**Status:** Supported. Git repository: isolated copy, then approve. Ctrl+C cancels (0.2.6).
+**Status:** Supported. Git repository: isolated copy, then approve. The result is `verified`, `built`, `partial`, `failed` or `unverified` (see docs/RUN-STATES.md); exit 0 only for `verified`. Ctrl+C cancels.
 
 ```text
 OVERVIEW: Plan and execute a goal
@@ -331,10 +316,16 @@ OPTIONS:
 
 ### `blaze edit`
 
-**Status:** Works (verified 0.2.8). Edits your working tree directly with no isolated copy and no `approve` step, so use it in a clean git tree.
+**Status:** Works. Edits your working tree directly (no isolated copy, no `approve`); reverse with `blaze rollback`. Prints the daemon's verification state (0.2.9).
 
 ```text
-OVERVIEW: Iterative edit loop — plan, execute, verify, repair until green
+OVERVIEW: Iterative edit loop on your working tree (no isolated copy): plan,
+execute, verify, repair until green
+
+Unlike `blaze run`, which works in an isolated copy and waits for `blaze
+approve`, `blaze edit` changes your files directly and keeps editing until the
+build is green. Every run is journaled with a snapshot: reverse it with `blaze
+rollback`. For a change you want to review first, use `blaze run`.
 
 USAGE: blaze edit <goal> [--workspace <workspace>] [--model <model>] [--tests] [--confirm] [--max-iterations <max-iterations>] [--beam <beam>] [--max-parallel <max-parallel>] [--focus <focus>] [--planner-trace]
 
@@ -606,7 +597,7 @@ OPTIONS:
 
 ### `blaze watch`
 
-**Status:** Found in 0.2.8: it does not see a `blaze run` working in its isolated copy ("No active tasks"). Use `blaze ps` and `blaze stop`. Hidden from help in the next release.
+**Status:** Sees a `blaze run` in its isolated copy since 0.2.9.
 
 ```text
 OVERVIEW: Stream live execution events from a running task

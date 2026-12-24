@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.9
+- **A result is called "Verified" only when checks say so.** 0.2.8 printed "Done" and "build ✔" for any run whose edits were applied, with the build flag written in by the code itself. Nothing had compiled the result or run a test: a change whose new tests crashed was reported as finished (1 of 10 runs of the demo request; see [RUN-STATES.md](docs/RUN-STATES.md)). The daemon now checks the result before it answers: the build (test code included), the tests that cover the change (targeted, never the whole suite), and the asks in the request (new tests, a named file, documentation) against the diff. Five states, one success: `verified`, `built`, `partial`, `failed`, `unverified`. Anything but `verified` exits 4; `--json` carries `run_state` and `checks`; `blaze approve` warns when the state was not `verified`.
+- **Bounded repair.** A build error, failing test or missing ask goes back to the planner, at most twice (`BLAZE_REPAIR_ATTEMPTS`), within a time budget (`BLAZE_DAEMON_VERIFY_BUDGET`, default 300 s).
+- **One answer for every client.** The checks run in the daemon and travel in the plan response (`verification`, a tail field older clients ignore), so `blaze run`, `blaze edit` and direct daemon clients report the same state. The daemon client dropped every response field after the sixth; it now reads the shared format.
+- **Requests with several parts work.** "...and add tests" was split into separate `--direct` sub-runs that lost what "it" meant and failed on the second step: none of 10 Python, JavaScript and docs trials produced a result on 0.2.8. They run as one request now. The scope audit lets a request create the files it names or implies.
+- **A rename that broke the tests is no longer a "100% direct edit".** Model-free edits were checked with `swift build`, which never compiles test targets (3 of 3 trials on 0.2.8).
+- **Existing tests are not deleted to make new ones pass,** and a documentation file must say something.
+- `blaze doctor` no longer scans millions of files in a folder that is not a project; it stops after a bound and says so. `blaze watch` sees a run in its isolated copy. `blaze edit` says it changes your working tree directly (reverse with `blaze rollback`). `blaze demo` is hidden (use `blaze doctor`).
+- The Homebrew formula loads under Rosetta (it failed with "formula requires at least a URL"); an Intel terminal now gets the real reason.
+
 ## 0.2.8
 - **A change Blaze makes without the model is now checked by the real build.** For requests it can do directly (for example "Add a property port of type Int to Settings"), a failed `swift build` used to be hidden behind a syntax-only check and reported as passing. A failing build is no longer reported as verified; the request falls through to the model.
 
