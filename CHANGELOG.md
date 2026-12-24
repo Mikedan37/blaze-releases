@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.8
+- **A change Blaze makes without the model is now checked by the real build.** For requests it can do directly (for example "Add a property port of type Int to Settings"), a failed `swift build` used to be hidden behind a syntax-only check and reported as passing. A failing build is no longer reported as verified; the request falls through to the model.
+
 ## 0.2.7
 - **`blaze stop` now stops a running `blaze run`, and `blaze ps` and `blaze tasks` list it.** `stop` used to say "No active tasks" while a run was working, and when a task was listed it still ran to the end. Two causes: a run in a git repository works in an isolated copy, so the project folder never matched it; and the service's timeout wrapper did not pass a cancellation on to the work. A stopped run now ends within a couple of seconds with "Stopped. Nothing was applied." and leaves no pending change. Ctrl+C in the terminal running it still cancels too.
 - `blaze ps` and `blaze tasks list` crashed as soon as there was a task to show (a formatting bug no one had hit because nothing could be listed). Fixed.
