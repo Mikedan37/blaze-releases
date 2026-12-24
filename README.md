@@ -10,6 +10,22 @@ It runs as a small command-line tool (`blaze`) plus a persistent per-user backgr
 
 > **Source availability.** This repository holds the prebuilt binaries, release notes and documentation. Blaze's main source code is private; Blaze is not open source. Some of its libraries are public and MIT-licensed ([BlazeBinary](https://github.com/Mikedan37/BlazeBinary), [BlazeDB](https://github.com/Mikedan37/BlazeDB), [BlazeFSM](https://github.com/Mikedan37/BlazeFSM)). See [LICENSING.md](LICENSING.md).
 
+## See it work
+
+![Blaze running a real task, then making a verified edit without the model](docs/media/blaze-demo.gif)
+
+A real recording of the released 0.2.8 build: `blaze run` makes a change in an isolated copy, then a deterministic edit is verified by a real `swift build`. Waiting time is compressed (the clip says so on screen). No output is edited.
+
+**Three steps**
+
+```bash
+brew install mikedan37/tools/blazeagent   # 1. install
+blaze setup                               # 2. paste your Anthropic API key (not echoed), start the service
+blaze run "Add input validation to the parser"   # 3. in a git repository; then: blaze diff, blaze approve
+```
+
+How it fits together: [architecture diagram](docs/media/blaze-architecture.svg) · [Architecture](docs/ARCHITECTURE.md) · [Command reference](docs/CLI.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security](docs/SECURITY.md)
+
 ## Quick start
 
 Requires macOS 15 or later on Apple Silicon, and an **Anthropic API key** (you pay Anthropic for model usage; Blaze includes no key and no subscription). You do not need Swift or Xcode.
