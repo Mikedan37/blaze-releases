@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.10
+- `blaze ps` lists a task while its result is being checked, and `blaze stop` ends the checks (a stopped check is reported as `unverified`, never as a pass). A `unittest` run that executes no tests is no longer counted as a pass.
+
 ## 0.2.9
 - **A result is called "Verified" only when checks say so.** 0.2.8 printed "Done" and "build ✔" for any run whose edits were applied, with the build flag written in by the code itself. Nothing had compiled the result or run a test: a change whose new tests crashed was reported as finished (1 of 10 runs of the demo request; see [RUN-STATES.md](docs/RUN-STATES.md)). The daemon now checks the result before it answers: the build (test code included), the tests that cover the change (targeted, never the whole suite), and the asks in the request (new tests, a named file, documentation) against the diff. Five states, one success: `verified`, `built`, `partial`, `failed`, `unverified`. Anything but `verified` exits 4; `--json` carries `run_state` and `checks`; `blaze approve` warns when the state was not `verified`.
 - **Bounded repair.** A build error, failing test or missing ask goes back to the planner, at most twice (`BLAZE_REPAIR_ATTEMPTS`), within a time budget (`BLAZE_DAEMON_VERIFY_BUDGET`, default 300 s).

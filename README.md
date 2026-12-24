@@ -14,7 +14,7 @@ It runs as a small command-line tool (`blaze`) plus a persistent per-user backgr
 
 ![Blaze running a real task, then making a verified edit without the model](docs/media/blaze-demo.gif)
 
-A real recording of the released 0.2.9 build: `blaze run` makes a change in an isolated copy, then a deterministic edit is verified by a real `swift build`. Waiting time is compressed (the clip says so on screen). No output is edited.
+A real recording of the released 0.2.10 build: `blaze run` makes a change in an isolated copy, then a deterministic edit is verified by a real `swift build`. Waiting time is compressed (the clip says so on screen). No output is edited.
 
 **Three steps**
 
@@ -87,7 +87,7 @@ Cancel a running task with Ctrl+C in its terminal, or `blaze stop` from another;
 Check the install, upgrade and remove:
 
 ```bash
-blaze --version                 # blaze 0.2.9 (d227df6) built 2026-12-23
+blaze --version                 # blaze 0.2.10 (06afa19) built 2026-12-23
 blaze doctor                    # service, key and workspace health
 brew upgrade blazeagent && blaze daemon restart
 blaze daemon uninstall          # removes the launchd job, keeps ~/.blaze
