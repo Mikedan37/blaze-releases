@@ -24,7 +24,7 @@ blaze setup                               # 2. paste your Anthropic API key (not
 blaze run "Add input validation to the parser"   # 3. in a git repository; then: blaze diff, blaze approve
 ```
 
-How it fits together: [architecture diagram](docs/media/blaze-architecture.svg) · [Architecture](docs/ARCHITECTURE.md) · [Command reference](docs/CLI.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security](docs/SECURITY.md)
+How it fits together: [architecture diagram](docs/media/blaze-architecture.svg) · [Architecture](docs/ARCHITECTURE.md) · [Command reference](docs/CLI.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security](SECURITY.md)
 
 ## Quick start
 
