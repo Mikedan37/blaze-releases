@@ -22,10 +22,37 @@ The change is applied to an isolated copy in every state. `blaze diff` shows it,
 
 ## What is checked
 
-1. **Build.** Swift: `swift build --build-tests` (a test that does not compile is a failure). Python: `py_compile` of the changed files. JavaScript: `node --check` of the changed files. Other: skipped, and the state cannot be `verified`.
+1. **Build.** Swift package: `swift build --build-tests` (a test that does not compile is a failure). Swift without a package (a script, a folder of files with `main.swift`, a `Sources`/`Tests` layout): `swiftc -typecheck` over the non-test files. Xcode project: `xcodebuild` for the one scheme (or the project-named scheme) on the macOS destination. Python: `py_compile` of the changed files. JavaScript: `node --check` of the changed files. Other: skipped, and the state cannot be `verified`.
 2. **Tests, targeted.** Only tests that cover the change run: the test classes or files the change touched, plus tests that name a type or module declared in a changed file. Never the whole suite after a small edit. Swift: `swift test --filter`. Python: pytest (or unittest) on the chosen files. JavaScript: `node --test` on files that use `node:test`. A filter that matches nothing is "no tests ran", never a pass.
 3. **Asks in the request**, from its wording and checked against the diff: new tests (a test function must be added, not just a test file touched), a file named to be created or changed, documentation (a documentation file or doc comments).
 4. **Repair.** When the check finds a build error, a failing test or a missing ask, the findings go back to the same planner for at most two repair attempts (`BLAZE_REPAIR_ATTEMPTS`, default 2), each re-checked from scratch.
+
+### Programs outside a package
+
+Checks are distinct levels and a result says which ones ran: **compiles**, **runs** (smoke), **the program's own checks / tests**, and **every ask in the request**.
+
+- *Smoke run:* an executable is compiled with `-O` and run for at most 4 s (`BLAZE_SMOKE_SECONDS`) under `sandbox-exec` (no network, writes only to a temporary folder). "Ran for 4 s without crashing, then was stopped" is a pass; a crash or non-zero exit is a failure. A program whose sources start processes, use the network or delete files is compiled but **not run**, and the result says so.
+- *Executable tests:* a test file with top-level checks is compiled with the non-test sources and run in the same sandbox; `PASS:`/`FAIL:` lines or an "N tests passed" summary give the counts. XCTest files outside a package are built in a temporary package. A script that prints its own PASS/FAIL lines counts as "the program's own checks".
+- *Not a Git repository:* the folder is snapshotted before the run (in memory, size and hash, small text kept) and compared afterwards. Files that existed before are reported **modified**, not created; the paths shown are relative to the folder. The change is already in the folder, so the output says "these changes are already in your folder" and does not suggest `blaze diff` or `blaze approve`.
+
+## Four things that are not the same
+
+| Question | Where it is answered |
+|---|---|
+| Did the request reach the daemon and get an answer? (transport) | the response itself; `success: false` with an `error` is a transport or contract failure |
+| Did the plan's steps run? (execution completion) | `PlanWorkResponse.success`, `plan_status` |
+| Is the result checked? (verification outcome) | `PlanWorkResponse.verification` (`verified`, `built`, `partial`, `failed`, `unverified`) |
+| Is the change waiting for approval, or already in the folder? | `.blaze/pending.json` (isolated run) or "applied" in the output (non-Git folder, direct client) |
+
+**An absent, unknown or unparseable `verification` is never `verified`.** A client that has no verification must show the result as "steps applied, not checked".
+
+## Model-free edits
+
+A model-free (deterministic) edit is final only if it changed at least one file and the checks do not contradict it. If it changed nothing (no target matched, or the transformation had no effect) or the checks fail or miss an ask, the request continues through the model-assisted path, which is verified and repaired the same way. Only `no change needed` is reported when the tool can show the target already has what was asked.
+
+## Direct daemon clients and isolation
+
+`blaze run` edits an isolated copy and waits for `blaze approve`. A client that calls the daemon directly would edit the folder in place, so for an execute request in a Git repository the daemon refuses with `direct_edit_requires_opt_in` unless the request is marked (`AgentDaemonClient.planWork(... directEdit: true)`, or `AgentDaemonClient.directEditByDefault = true` for a whole process), the path is an isolated copy under `/tmp/blaze-beam`, or `BLAZE_ALLOW_DIRECT_GIT=1` is set. Outside Git there is nothing to isolate and the request is accepted.
 
 ## What is not checked
 

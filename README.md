@@ -87,7 +87,7 @@ Cancel a running task with Ctrl+C in its terminal, or `blaze stop` from another;
 Check the install, upgrade and remove:
 
 ```bash
-blaze --version                 # blaze 0.2.10 (06afa19) built 2026-12-23
+blaze --version                 # blaze 0.2.11 (c657161) built 2026-12-23
 blaze doctor                    # service, key and workspace health
 brew upgrade blazeagent && blaze daemon restart
 blaze daemon uninstall          # removes the launchd job, keeps ~/.blaze

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.11
+Found by using 0.2.10 on real projects (a sort script, Two Sum with tests, a multi-file macOS system monitor).
+- **A request that changed nothing is no longer reported as done.** The model-free engine could match no target, or apply a transformation with no effect, and the run ended with "build passed" and "nothing changed". A model-free edit is now final only if it changed a file and the checks do not contradict it; otherwise the request goes on to the model, which is checked and repaired the same way. `blaze "<request>"` outside Git now goes through `blaze run`, so it gets the same checks (it printed its own "build pass" before).
+- **Programs that are not packages are checked.** A script, a folder of files with `main.swift`, a `Sources`/`Tests` layout, or an Xcode project: compiled with `swiftc` (or `xcodebuild` for one scheme), run for a few seconds in a sandbox when that is safe, and their own test programs or XCTest files run. A program that starts processes, uses the network or deletes files is compiled but not run, and the result says so. See [RUN-STATES.md](docs/RUN-STATES.md).
+- **Change reporting is accurate outside Git.** A file that already existed was reported as created, paths lacked their folder, and "no Python file changed" appeared in Swift projects. The folder is now compared with a snapshot taken before the run.
+- **Honest wording.** Unchecked requirements are no longer shown with a check mark, "Looks good" appears only for verified results, `blaze diff`/`approve` is not suggested for changes already in your folder, "Deterministic steps done" is not printed when none ran, and "Architecture: 0%" is gone.
+- **A request that names a failing existing test is judged by that test.** Fixing the one failing check of 42 is now `verified` at 42/42 and `failed` at 41/42.
+- **Direct daemon clients cannot edit a Git repository in place by accident.** The daemon refuses an unmarked execute request there (`direct_edit_requires_opt_in`); a client opts in with `directEdit: true`. See RUN-STATES.md.
+- Generated text files end with a newline; a duplicate declaration across files and a "cannot find in scope" error get specific repair hints; a failing-check summary line is no longer counted as a second failing check.
+
 ## 0.2.10
 - `blaze ps` lists a task while its result is being checked, and `blaze stop` ends the checks (a stopped check is reported as `unverified`, never as a pass). A `unittest` run that executes no tests is no longer counted as a pass.
 
