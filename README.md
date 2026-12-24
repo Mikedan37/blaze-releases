@@ -14,7 +14,7 @@ It runs as a small command-line tool (`blaze`) plus a persistent per-user backgr
 
 ![Blaze running a real task, then making a verified edit without the model](docs/media/blaze-demo.gif)
 
-A real recording of the released 0.2.10 build: `blaze run` makes a change in an isolated copy, then a deterministic edit is verified by a real `swift build`. Waiting time is compressed (the clip says so on screen). No output is edited.
+A real recording of the released 0.2.10 build: `blaze run` makes a change in an isolated copy, then a model-free edit is checked by a real `swift build` and labelled honestly (it compiles; no test covers it). Waiting time is compressed (the clip says so on screen). No output is edited.
 
 **Three steps**
 
