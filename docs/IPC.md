@@ -1,6 +1,6 @@
 # IPC and BlazeBinary: how `blaze` talks to `blaze-daemon`
 
-Blaze uses a small custom RPC stack over a Unix domain socket. This page documents it as implemented in releases 0.2.4 and 0.2.5 (identical protocol). It separates three layers that are easy to conflate:
+Blaze uses a small custom RPC stack over a Unix domain socket. This page documents it as implemented in release 0.2.12. The framing, the envelope and the codec are the same as in 0.2.4; later releases only appended optional fields to replies. Three layers are easy to conflate:
 
 | Layer | What it does | Where it lives |
 |---|---|---|
@@ -64,11 +64,11 @@ The decoder reads fields in the order the encoder wrote them; nothing on the wir
 6. The bytes are written to the Unix domain socket.
 7. The kernel delivers them to the daemon's accepted connection.
 8. `AgentDaemon` checks the caller, reads one frame, decodes the `AgentRequest`, and dispatches on the request type.
-9. `AgentKit` plans and executes. While it works, the daemon may write progress ("event") frames on the same connection.
-10. The daemon writes a final reply frame and closes the connection.
-11. The client decodes the reply and the CLI prints the result. For the live progress display the CLI polls `getTaskStatus` on a second connection every 1.5 s.
+9. `AgentKit` plans and executes. While it works, the daemon writes progress ("event") frames on the same connection.
+10. The daemon builds and tests the result, asks for repairs if needed, writes a final reply frame and closes the connection.
+11. The client decodes the reply and the CLI prints the result. The live display is drawn from the event frames. Only a run with `--confirm` or `--max-files`, whose approved plan runs in a second request without events, polls `getTaskStatus` on another connection every 1.5 s.
 
-*Diagram: one `plan` request, including the progress polling on a second connection.*
+*Diagram: one `plan` request that executes, with its progress frames and the checks before the reply.*
 
 ```mermaid
 sequenceDiagram
@@ -88,10 +88,9 @@ sequenceDiagram
   K->>A: edit requests per step
   A-->>K: anchored edits
   D-->>CL: event frames (progress)
-  CL->>S: second connection: getTaskStatus (type 16)
-  S->>D: status
-  D-->>CL: status reply
   K-->>D: finished plan
+  D->>D: build, covering tests, up to two repairs
+  D-->>CL: event frames (checks)
   D-->>CL: final PlanWorkResponse frame
   D->>S: close connection
   CL-->>CLI: result
@@ -110,7 +109,7 @@ sequenceDiagram
 | Connection lifecycle | **One request per connection.** The server handles one frame, replies and closes; the client closes after each reply |
 | Streaming | During a `plan` request the server may write extra event frames before the final reply on the same connection |
 | Server limits | 256 connections, 12 concurrent requests; beyond that the reply says the daemon is saturated |
-| Timeouts | Per request class on the server (default 8 s; executing a plan up to 180 s); the client's receive timeout is 300 s for a plan that executes, 600 s for `executePlan`. The receive timeout applies per `recv`, so a stream of progress frames keeps it from firing |
+| Timeouts | Per request class on the server. A `plan` request that executes gets 180 s for planning and editing plus the budget for checks and repairs (`BLAZE_DAEMON_VERIFY_BUDGET`, 300 s): 480 s by default. Most other requests get 8 s. The client waits up to 660 s for the next frame of a run, and the CLI stops a run earlier when nothing is reported for 180 s (`--planner-timeout-sec`) |
 | Optional token | The daemon can require a 32-byte token (`AGENTD_AUTH=1`), but the shipped client does not send one. It is off by default and should be left off |
 
 The socket's real protection is filesystem mode plus the uid check; there is no handshake and no encryption on the socket. Both ends run as you on one machine.
@@ -126,10 +125,10 @@ A request has a UUID **request id** (a string on the wire) and a numeric **reque
 | 2 | `executePlan` | Execute a plan |
 | 3 | `plan` | **Main entry for `blaze run` and `blaze fix`**: plan and, if asked, execute; streams events |
 | 4 | `toolCall` | Run one tool |
-| 8 | `runtimeStatus` | Liveness and version probe (`blaze doctor`, banner) |
+| 8 | `runtimeStatus` | Liveness and version probe (`blaze doctor`) |
 | 14–16 | `listIncompleteTasks`, `resumeTask`, `getTaskStatus` | Task lifecycle and progress polling |
-| 17 | `subscribeTaskEvents` | Event stream (`blaze watch`) |
-| 21 | `cancelPlan` | Stop a task |
+| 17 | `subscribeTaskEvents` | Event stream of one task |
+| 21 | `cancelPlan` | Stop a task (Ctrl+C, `blaze stop`) |
 | 23–29 | `registerAgent` … `markClosed` | Radar board |
 | 11–13 | hardware requests | Only with `BLAZE_HARDWARE=1` |
 | 19, 20, 22 | `approvePlan`, `executeApprovedPlan`, `getPlan` | Declared, **not implemented** |
@@ -192,13 +191,27 @@ A `plan` request (type 3) differs only in the type byte (`06`, zigzag of 3) and 
 
 A `plan` reply can be a stream of progress frames followed by a final frame, and frames have no type tag. The client therefore decodes by trying the expected shapes in order (the final plan response, then a generic reply, then an event), and classifies the result: final, refusal, event, a reply for a different request id, or undecodable. A frame that matches none gives the "restart the daemon" message rather than being silently treated as progress. This is the least rigid part of the protocol; a leading type tag would fix it but would break compatibility in both directions, so it was deliberately not changed.
 
+## What a plan reply carries
+
+| Field | Answers |
+|---|---|
+| `success` | Were the plan's steps applied? |
+| `verification` | What did the checks find? One of `verified`, `built`, `partial`, `failed`, `unverified`, with the build, the tests, the asks of the request and the repair attempts |
+| `report` | What did it cost? Run id, time by phase, model usage by phase and by model (since 0.2.12) |
+
+`verification` and `report` are optional JSON fields at the end of the reply, which an older client ignores. **`success` alone does not mean that the result is good.** An absent `verification` must never be read as `verified`. The states are defined in [Run states](RUN-STATES.md).
+
+## Editing a repository in place
+
+A request that executes edits the folder it names. `blaze run` names its isolated copy. For any other folder inside a Git repository the daemon refuses with `direct_edit_requires_opt_in`, unless the client marks the request as a direct edit, the folder is one of Blaze's copies, or the service runs with `BLAZE_ALLOW_DIRECT_GIT=1`. Outside Git there is nothing to isolate, and the request is accepted.
+
 ## Daemon lifecycle and the socket
 
-- **launchd.** `blaze setup` writes `~/Library/LaunchAgents/com.blaze.agentdaemon.plist` (`RunAtLoad`, `KeepAlive`, logs under `~/.blaze/logs/`) and starts it. The job's environment carries `HOME` and (when set) `AGENTD_SOCKET_PATH`. The key is read from `~/.blaze/credentials`, not copied into the plist, when that file exists.
+- **launchd.** `blaze setup` writes `~/Library/LaunchAgents/com.blaze.agentdaemon.plist` (`RunAtLoad`, `KeepAlive`, logs under `~/.blaze/logs/`) and starts it. The job names a path that survives an upgrade (`/opt/homebrew/opt/blazeagent/bin/blaze-daemon`), and carries `HOME`, a short `PATH`, the model settings that were set in your shell, and `AGENTD_SOCKET_PATH` when it was set. The key is read from `~/.blaze/credentials`, not copied into the plist, when that file exists.
 - **Process lock.** The daemon takes an exclusive `flock` on `~/.blaze/daemon.lock` and writes its pid. The operating system drops the lock on any exit, including SIGKILL, so a crash never leaves a stale lock.
 - **Stale sockets.** The client removes a socket file only if connecting to it is refused.
-- **Auto-start.** If the daemon is not running, the client tries `launchctl bootstrap`/`kickstart` for the installed plist, otherwise starts the `blaze-daemon` that sits beside `blaze`. Set `BLAZE_DAEMON_AUTOSTART=0` to turn this off.
-- **Restart.** `blaze daemon restart` after an upgrade.
+- **Auto-start.** If the daemon is not running, the client loads the installed launchd job, after rewriting its program if that file is gone, or else starts the `blaze-daemon` that sits beside `blaze`. Set `BLAZE_DAEMON_AUTOSTART=0` to turn this off.
+- **Restart.** `blaze daemon restart` after an upgrade. Starting and restarting wait up to 30 s for the socket to answer, and exit 1 with the reason when it does not.
 
 ## Comparison with Apple XPC
 
