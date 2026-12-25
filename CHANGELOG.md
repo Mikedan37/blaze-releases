@@ -1,13 +1,74 @@
 # Changelog
 
+## 0.2.12
+Fixes from an audit of 0.2.11. Read the first list if you call Blaze from a script.
+
+**Changes that can affect a script**
+- **Exit codes:**
+  - A run whose plan had no steps ended 0 with status `success`. It now ends 2 with status `failure`.
+  - Without `--json`, a run that changed no file ended 1. It now ends 2, as it already did with `--json`.
+  - A run ended by `blaze stop` ended 1. It now ends 130, like Ctrl+C. SIGTERM does the same.
+  - A run that hit the service's own time limit ended 1. It now ends 124.
+  - With `--json` in a Git repository, an edit made without the model ended 0 or 4 and printed no JSON. It now ends 3 with the object, like every waiting change.
+  - `blaze doctor --strict` now exits 1 when any check fails.
+- **`status` for a waiting change** is now `awaiting_approval`. It was `failure`, even when the change was verified. The exit code is still 3.
+- **`--json` prints exactly one line, one JSON object, on every ending,** refusals and errors included. New keys say separately what the checks found (`run_state`), whether a change waits (`approval`, `pending`) and whether it is in your files (`applied`). See [Run states](docs/RUN-STATES.md#the-json-object).
+- **Three existing keys carry other values:** `workspace` is always your folder, not the copy. `evidence.reason_code` says `execution_failed` where it said `executor_error`. `evidence.failure_class` says `NO_RESULT` or `TIMEOUT_OR_HANG` when a run ended without a result; it said `TEST_FAILED`.
+- **A waiting change is no longer replaced silently.** A second run in the same repository stops with exit code 2 and the reason `pending_exists`. Add `--replace-pending` to discard the earlier change.
+- **Two runs no longer work in one folder at the same time.** After 300 seconds of waiting the second stops with exit code 2. It used to go ahead.
+- **`--planner-timeout-sec` works.** The default is 180 seconds without progress. It was 45 and had no effect.
+- **At a terminal, a run ends with a question** (apply, diff, undo, later). `--auto` turns it off.
+- **Isolated copies moved** from `/tmp/blaze-beam` to `~/.blaze/copies`. A change that 0.2.11 left waiting can still be approved or discarded.
+- `--json` with `--adaptive` is refused. `blaze init` no longer writes a `./blaze` script.
+
+**Reliability**
+- **Correct steps are no longer undone.** 0.2.11 asked a small model to judge every step, and reverted edits that had compiled. A step now counts when it passed its own check, and a retry that succeeds counts too.
+- A step is told what related Swift files declare, wherever they are in the project. In a project without a package, declaring the same function in two files is caught and retried.
+- An answer that changes nothing is reported as no change. Generated Markdown files keep their code blocks.
+- A replacement is made without the model only when that is the whole request. Before, two quoted strings anywhere in a request could be taken as the pair.
+
+**What a result may be called**
+- **A new test counts only when it was seen to run.** Otherwise the result is `built` and names the file.
+- **The checks use your shell's tools and virtual environment.** A tool that cannot start makes the result `unverified`, is named, and starts no repair. Before, it counted as a failed build or test, and repairs were paid for.
+- A request for documentation is checked for what it asked for. A file you only mention is no longer required to change.
+- Skipped tests are no longer counted, and failing swift-testing tests are.
+
+**Review safety**
+- **`blaze diff` shows files the run created.** It shows exactly what `blaze approve` writes.
+- **Outside Git, `blaze undo` puts your files back** as they were before the run.
+- **Ctrl+C stops the run in every mode.** Outside Git and with `--direct` it used to leave the service editing.
+- `blaze diff`, `approve` and `undo` find the waiting change from any folder of the repository.
+
+**Terminal**
+- **Progress is real.** The plan's steps, the checks and each numbered repair are shown as they happen. A pipe or a CI job gets plain lines. The old spinner followed the clock.
+- One result block: the state and its evidence, the files, the first lines of the diff, the repairs, and where the change is. `--verbose` shows more, `--plain` turns the live display off.
+- `blaze history` lists runs by state. `--last --details` shows one run in full, `--summary` counts them.
+
+**Usage and cost**
+- **Every run shows its time, model requests, tokens and estimated cost,** in the terminal and in `--json`.
+- Cached tokens are counted and priced. A model without a known price shows no cost instead of a wrong one.
+- Requests that name no model use a local Ollama server only if you configured one. Before, short requests went there whether or not it existed.
+
+**Install and upgrade**
+- **`brew upgrade blazeagent && blaze daemon restart` works.** The service's launchd job named a file that the upgrade deleted. Starting or restarting now repairs the job, waits for the service to answer, and says why when it does not.
+- The formula installs shell completions, and the command under a second name, `blazeagent`. The old completions were for a command named `agent`.
+- `blaze doctor` lists the tools the checks would use. It no longer prints a reliability figure, which never included runs.
+- A repository without a commit gets a clear message. `blaze daemon uninstall` works when the job file is already gone.
+
+**Security**
+- A hidden command that opened a network port without a password is no longer in release builds.
+- The service no longer reads a dotenv file unless `BLAZE_DOTENV` names one, and uses the key saved by `blaze setup`.
+- Isolated copies are readable only by you. The service's logs are capped at 5 MB.
+- [SECURITY.md](SECURITY.md) now lists what runs on your Mac before you see a change, and what is stored in plain text. It said that a copied `.blaze` folder was unreadable. That was wrong: only the databases in it are encrypted.
+
 ## 0.2.11
 Found by using 0.2.10 on real projects (a sort script, Two Sum with tests, a multi-file macOS system monitor).
 - **A request that changed nothing is no longer reported as done.** The model-free engine could match no target, or apply a transformation with no effect, and the run ended with "build passed" and "nothing changed". A model-free edit is now final only if it changed a file and the checks do not contradict it; otherwise the request goes on to the model, which is checked and repaired the same way. `blaze "<request>"` outside Git now goes through `blaze run`, so it gets the same checks (it printed its own "build pass" before).
-- **Programs that are not packages are checked.** A script, a folder of files with `main.swift`, a `Sources`/`Tests` layout, or an Xcode project: compiled with `swiftc` (or `xcodebuild` for one scheme), run for a few seconds in a sandbox when that is safe, and their own test programs or XCTest files run. A program that starts processes, uses the network or deletes files is compiled but not run, and the result says so. See [RUN-STATES.md](docs/RUN-STATES.md).
+- **Programs that are not packages are checked.** A script, a folder of files with `main.swift`, or a `Sources`/`Tests` layout is compiled with `swiftc`, run for a few seconds in a sandbox when that is safe, and its own test program or XCTest files run. An Xcode project is only built, with `xcodebuild` for one scheme; its tests are not run. (Corrected with 0.2.12: this entry said that they were.) A program that starts processes, uses the network or deletes files is compiled but not run, and the result says so. See [RUN-STATES.md](docs/RUN-STATES.md).
 - **Change reporting is accurate outside Git.** A file that already existed was reported as created, paths lacked their folder, and "no Python file changed" appeared in Swift projects. The folder is now compared with a snapshot taken before the run.
 - **Honest wording.** Unchecked requirements are no longer shown with a check mark, "Looks good" appears only for verified results, `blaze diff`/`approve` is not suggested for changes already in your folder, "Deterministic steps done" is not printed when none ran, and "Architecture: 0%" is gone.
 - **A request that names a failing existing test is judged by that test.** Fixing the one failing check of 42 is now `verified` at 42/42 and `failed` at 41/42.
-- **Direct daemon clients cannot edit a Git repository in place by accident.** The daemon refuses an unmarked execute request there (`direct_edit_requires_opt_in`); a client opts in with `directEdit: true`. See RUN-STATES.md.
+- **Direct daemon clients cannot edit a Git repository in place by accident.** The daemon refuses an unmarked execute request there (`direct_edit_requires_opt_in`); a client opts in with `directEdit: true`. See [IPC](docs/IPC.md#editing-a-repository-in-place).
 - Generated text files end with a newline; a duplicate declaration across files and a "cannot find in scope" error get specific repair hints; a failing-check summary line is no longer counted as a second failing check.
 
 ## 0.2.10
