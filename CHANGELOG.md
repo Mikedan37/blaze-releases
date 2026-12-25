@@ -1,20 +1,27 @@
 # Changelog
 
 ## 0.2.12
-Fixes from an audit of 0.2.11. Read the first list if you call Blaze from a script.
+Fixes from an audit of 0.2.11. Read the first two lists: one is about your files, one about scripts that call Blaze.
+
+**Blaze could lose your own work. These are fixed:**
+- **`--direct` could destroy uncommitted work.** When the change went beyond the request, Blaze reset the whole repository, so uncommitted edits in every folder were lost. Now only the folder the run worked in is put back, and what is taken out of it is kept in `.blaze/snapshots/`. **On 0.2.11 or earlier, commit your work before you use `--direct`.**
+- **`blaze rollback` deleted edits made after the approval.** It now moves them to `.blaze/snapshots/` and says where.
+- With Git's `status.showUntrackedFiles=no`, a `--direct` run removed untracked files. They now count as uncommitted changes and stop the run. Blaze no longer uses `git stash`.
+- An edit made without the model could follow `..` or a link out of the copy and change your real files without approval. It now stays inside.
+- A pending record in a repository someone else made could name any folder for deletion. Blaze now deletes only copies it made.
 
 **Changes that can affect a script**
 - **Exit codes:**
   - A run whose plan had no steps ended 0 with status `success`. It now ends 2 with status `failure`.
   - Without `--json`, a run that changed no file ended 1. It now ends 2, as it already did with `--json`.
-  - A run ended by `blaze stop` ended 1. It now ends 130, like Ctrl+C. SIGTERM does the same.
+  - A run ended by `blaze stop` ended 1. It now ends 130, like Ctrl+C. SIGTERM and a closed terminal do the same.
   - A run that hit the service's own time limit ended 1. It now ends 124.
   - With `--json` in a Git repository, an edit made without the model ended 0 or 4 and printed no JSON. It now ends 3 with the object, like every waiting change.
   - `blaze doctor --strict` now exits 1 when any check fails.
 - **`status` for a waiting change** is now `awaiting_approval`. It was `failure`, even when the change was verified. The exit code is still 3.
 - **`--json` prints exactly one line, one JSON object, on every ending,** refusals and errors included. New keys say separately what the checks found (`run_state`), whether a change waits (`approval`, `pending`) and whether it is in your files (`applied`). See [Run states](docs/RUN-STATES.md#the-json-object).
 - **Three existing keys carry other values:** `workspace` is always your folder, not the copy. `evidence.reason_code` says `execution_failed` where it said `executor_error`. `evidence.failure_class` says `NO_RESULT` or `TIMEOUT_OR_HANG` when a run ended without a result; it said `TEST_FAILED`.
-- **A waiting change is no longer replaced silently.** A second run in the same repository stops with exit code 2 and the reason `pending_exists`. Add `--replace-pending` to discard the earlier change.
+- **A waiting change is no longer replaced silently.** A second run in the same repository stops with exit code 2 and the reason `pending_exists`. With `--replace-pending` the earlier change is discarded when the new run has a change to save, and stays if it has none.
 - **Two runs no longer work in one folder at the same time.** After 300 seconds of waiting the second stops with exit code 2. It used to go ahead.
 - **`--planner-timeout-sec` works.** The default is 180 seconds without progress. It was 45 and had no effect.
 - **At a terminal, a run ends with a question** (apply, diff, undo, later). `--auto` turns it off.
@@ -28,14 +35,15 @@ Fixes from an audit of 0.2.11. Read the first list if you call Blaze from a scri
 - A replacement is made without the model only when that is the whole request. Before, two quoted strings anywhere in a request could be taken as the pair.
 
 **What a result may be called**
-- **A new test counts only when it was seen to run.** Otherwise the result is `built` and names the file.
+- **A new test counts only when it was seen to run and pass.** An older test in the same file is not enough. Otherwise the result is `built` and names the test.
+- A change that stops pytest from starting, or a program that exits in the middle of a test, is now `failed`.
 - **The checks use your shell's tools and virtual environment.** A tool that cannot start makes the result `unverified`, is named, and starts no repair. Before, it counted as a failed build or test, and repairs were paid for.
 - A request for documentation is checked for what it asked for. A file you only mention is no longer required to change.
 - Skipped tests are no longer counted, and failing swift-testing tests are.
 
 **Review safety**
 - **`blaze diff` shows files the run created.** It shows exactly what `blaze approve` writes.
-- **Outside Git, `blaze undo` puts your files back** as they were before the run.
+- **Outside Git, `blaze undo` puts your files back** as they were before the run. A folder that its repository ignores works the same way. If a run was cut short, files you changed after it are left alone unless you add `--include-later`.
 - **Ctrl+C stops the run in every mode.** Outside Git and with `--direct` it used to leave the service editing.
 - `blaze diff`, `approve` and `undo` find the waiting change from any folder of the repository.
 

@@ -122,7 +122,7 @@ A waiting change is the one ending whose code depends on `--json`.
 | Refused: the folder does not exist, the repository has no commit, `--direct` with uncommitted changes, a request that is refused or too broad to act on | 1 | 1 |
 | An error ended the run without a result | 1 | 1 |
 | No progress within the planner limit, or the service's own time limit | 124 | 124 |
-| Cancelled: Ctrl+C, SIGTERM or `blaze stop` | 130 | 130 |
+| Cancelled: Ctrl+C, SIGTERM, a closed terminal or `blaze stop` | 130 | 130 |
 | Arguments that cannot be parsed | 64 | 64 |
 | You answered no at the `--confirm` question | not possible | 0 |
 
@@ -162,7 +162,7 @@ An unknown value is `null`, never zero. `change` is `created`, `modified` or `de
 | `explicit_intent_required`, `max_files_exceeded`, `rejected_usage`, `rejected_workspace`, `rejected_no_commit`, `rejected_uncommitted_changes`, `rejected_validation`, `rejected_broad_goal`, `rejected_adaptive_json`, `rejected_declined` | Other refusals. |
 | `daemon_unavailable`, `planner_error`, `plan_decode_failed`, `plan_encode_error`, `execution_failed`, `error_copy_failed`, `error_scope_violation`, `error_protocol_mismatch`, `error_pending_not_saved`, `error_pending_conflict`, `error_unexpected` | Errors. |
 | `planner_timeout` | No progress within the limit. |
-| `cancelled` | Ctrl+C, SIGTERM or `blaze stop`. |
+| `cancelled` | Ctrl+C, SIGTERM, a closed terminal or `blaze stop`. |
 
 ### The planner limit
 
@@ -174,7 +174,7 @@ A repository holds at most one waiting change. `blaze diff`, `blaze approve` and
 
 - **At a terminal,** Blaze shows the earlier request, its state and age, and asks whether to keep it and stop, or replace it. Enter keeps it.
 - **Everywhere else,** and with `--auto` or `--json`, the run stops with the reason `pending_exists` and exit code 2.
-- **With `--replace-pending`,** the new run takes its place and the earlier change is discarded.
+- **With `--replace-pending`,** the run starts. The earlier change is discarded when the new run has a change of its own to save. If it ends without one, the earlier change still waits, and the ending says so.
 
 `blaze approve` refuses when you edited one of the same files after the run started. `--force` replaces your version.
 
@@ -185,13 +185,15 @@ Two runs in one repository do not work at the same time. The second waits up to 
 | Where the change is | Command | What it does |
 |---|---|---|
 | Waiting in the isolated copy | `blaze undo` | Discards the copy. Your files were never changed. |
-| Applied with `blaze approve` | `blaze rollback` | Puts the files back as they were before the approval. |
+| Applied with `blaze approve` | `blaze rollback` | Puts the files back as they were before the approval. What it replaces, your later edits included, is moved to `.blaze/snapshots/<run>-undone/`. |
 | Made in place, outside Git | `blaze undo` | Puts back the files the last run changed or deleted, and removes the files it created. |
-| Made in place with `--direct` in a Git repository | Git | The run started from a clean tree: `git status` and `git restore`. |
+| Made in place with `--direct` in a Git repository | Git | The run started from a clean folder: `git status` and `git restore`. |
 
-**Outside Git** Blaze copies the folder's files to `.blaze/snapshots/` before the run changes anything. It does not save a file over 10 MB, more than 200 MB in all, or symbolic links, and it looks at no more than 5,000 files. It names what it cannot save before the run starts. A file over 5 MB is compared by size only. A file that `blaze undo` replaces or removes is moved to `.blaze/snapshots/<run>/undone/`, not deleted. If a run was cut short and left no list of its changes, `blaze undo` compares the whole folder with the saved copy, so check the list it prints. Run `blaze undo` in the folder where you started the run.
+With `--direct`, a change that goes beyond the request is taken out again: only in the folder the run worked in, and what it had written is kept in `.blaze/snapshots/<run>-undone/`.
 
-**Ctrl+C** stops the run in every mode. In a Git repository the copy is discarded. In place, the ending says how many files were already changed and how to put them back.
+**Outside Git,** and in a folder that its repository ignores, Blaze copies the folder's files to `.blaze/snapshots/` before the run changes anything. It does not save a file over 10 MB, more than 200 MB in all, or symbolic links, and it looks at no more than 5,000 files. It names what it cannot save before the run starts. A file over 5 MB is compared by size only. A file that `blaze undo` replaces or removes is moved to `.blaze/snapshots/<run>/undone/`, not deleted. If a run was cut short and left no list of its changes, `blaze undo` compares the whole folder with the saved copy. Files that were changed after the run ended may be your own work: at a terminal it asks about them, elsewhere it leaves them and names them. `blaze undo --include-later` puts them back too. It is refused while a run is still working in the folder. Run `blaze undo` in the folder where you started the run.
+
+**Ctrl+C** stops the run in every mode, also while the copy is still being made. In a Git repository the copy is discarded. In place, the ending says how many files were already changed and how to put them back.
 
 ## What the terminal shows
 

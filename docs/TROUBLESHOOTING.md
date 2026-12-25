@@ -89,8 +89,9 @@ tail -50 ~/.blaze/logs/daemon.stderr.log
 | You want to | Use |
 |---|---|
 | Discard a change that waits | `blaze undo` |
-| Reverse a change you approved | `blaze rollback`. It puts the files back as they were before the approval, so commit or copy your later edits first. |
+| Reverse a change you approved | `blaze rollback`. It puts the files back as they were before the approval. Edits you made since are moved to `.blaze/snapshots/`, and it says where. |
 | Take back a run outside Git | `blaze undo` in the folder where you started the run |
+| Take back a run that was cut short, and everything changed since | `blaze undo --include-later` |
 | Take back a `--direct` run in a Git repository | `git status`, then `git restore <file>` |
 
 ## Remove everything

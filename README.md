@@ -110,7 +110,7 @@ With `--json` a waiting change always exits 3. The exact rules are in [Run state
 
 Every command and flag: [Command reference](docs/CLI.md).
 
-**Outside a Git repository** there is no copy and no approval step: the folder is edited in place. Blaze saves the files first, and `blaze undo` puts them back as they were before the run.
+**Outside a Git repository,** and in a folder the repository ignores, there is no copy and no approval step: the folder is edited in place. Blaze saves the files first, and `blaze undo` puts them back as they were before the run.
 
 ## Limits
 
