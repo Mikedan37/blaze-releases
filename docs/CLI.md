@@ -1,6 +1,6 @@
 # Command reference
 
-Generated from the `--help` output of release 0.2.11. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
+Generated from the `--help` output of release 0.2.12. `blaze <command> --help` is always the authority for your installed version. Hidden operator and harness commands (Cursor integration, benchmarks, replay and similar) still run but are not documented here and may change without notice.
 
 A **task** is a sentence: `blaze "describe the change"`. A single word that is not a command is refused with a suggestion, so a typo never reaches the model. `blaze run`, `blaze fix` and `blaze "…"` are compared in the [README](../README.md#which-command-when).
 
@@ -40,8 +40,8 @@ GETTING STARTED SUBCOMMANDS:
   setup                   Set up Blaze for this user: model key and background
                           service
   doctor                  Check workspace health
-  init                    Initialize local Blaze config and wrapper for this
-                          repo
+  init                    Write this project's local Blaze config
+                          (.blaze/config.json)
 
 CODING TASKS SUBCOMMANDS:
   run                     Plan and execute a goal
@@ -59,24 +59,26 @@ REVIEWING CHANGES SUBCOMMANDS:
   diff                    Show diff of pending isolated changes
   approve                 Apply pending changes (same as apply)
   apply                   Apply pending isolated changes to working tree
-  undo                    Discard pending changes (alias for reject)
+  undo                    Discard the pending change, or put back the files of
+                          the last run that edited this folder in place
   reject                  Discard pending isolated changes
   rollback                Revert a specific approved operation
   runs                    Past fixes: what ran, what changed, what the tests
                           said
-  history                 Show operation history
+  history                 Show this folder's runs by state, or a summary of
+                          them (--summary)
 
 RUNNING TASKS SUBCOMMANDS:
   ps                      Show running and recent tasks
   tasks                   Manage execution tasks
   resume                  Reattach to the most recent active task
   stop                    Stop an active task
-  watch                   Stream live execution events from a running task
 
 SERVICE AND USAGE SUBCOMMANDS:
   daemon                  Manage AgentDaemon lifecycle
   status                  Check AgentDaemon status
-  usage                   Show model usage and cost telemetry
+  usage                   Model requests, tokens and estimated cost, and what
+                          one verified change costs
 
 ADVANCED SUBCOMMANDS:
   quickstart              Fast workspace sanity path (advanced/operator usage)
@@ -134,7 +136,7 @@ OPTIONS:
 
 ### `blaze doctor`
 
-**Status:** Supported. Answers at once with the service down.
+**Status:** Supported. Answers at once with the service down. Lists the tools the checks would use, and another program named `blaze` that comes first on your PATH.
 
 ```text
 OVERVIEW: Check workspace health
@@ -148,12 +150,13 @@ ARGUMENTS:
 OPTIONS:
   --deep                  Thorough validation (tests, Ollama, disk, orphaned
                           files)
-  --watch                 Continuous monitoring — re-check every 30s
-  --strict                Exit non-zero if any gate check fails (CI/script
+  --watch                 Continuous monitoring: re-check every 30s
+  --strict                Exit non-zero if a gate or any check fails (CI/script
                           friendly)
-  --setup                 Validate local blaze init wiring for this workspace
-  --system                Full system diagnostic: daemon, socket, LLM, USB,
-                          firmware, tasks
+  --setup                 Check what blaze init wrote for this workspace
+                          (config, verify command)
+  --system                Service diagnostic: socket, daemon, model, tasks (USB
+                          and firmware rows are informational)
   --timeout-seconds <timeout-seconds>
                           Timeout seconds for one-shot doctor run (default:
                           120) (default: 120)
@@ -166,10 +169,10 @@ OPTIONS:
 
 ### `blaze init`
 
-**Status:** Works. Writes a `blaze` wrapper script and config into the repository (untracked).
+**Status:** Works. Writes a config file into the repository (untracked).
 
 ```text
-OVERVIEW: Initialize local Blaze config and wrapper for this repo
+OVERVIEW: Write this project's local Blaze config (.blaze/config.json)
 
 USAGE: blaze init [--workspace <workspace>] [--verify-cmd <verify-cmd>] [--overwrite] [--auto]
 
@@ -178,7 +181,7 @@ OPTIONS:
                           directory.
   --verify-cmd <verify-cmd>
                           Override verify command.
-  --overwrite             Overwrite existing config and wrapper files.
+  --overwrite             Overwrite an existing config file.
   --auto                  Auto-detect optional integrations and run setup
                           doctor.
   --version               Show the version.
@@ -189,7 +192,7 @@ OPTIONS:
 
 ### `blaze run`
 
-**Status:** Supported. Git repository: isolated copy, then approve. The result is `verified`, `built`, `partial`, `failed` or `unverified` (see docs/RUN-STATES.md); exit 0 only for `verified`. Ctrl+C cancels.
+**Status:** Supported. Git repository: isolated copy, then approve. The result is `verified`, `built`, `partial`, `failed` or `unverified` (see docs/RUN-STATES.md); a change that waits for approval exits 3 with `--json`. With `--auto`, exit 0 only for `verified`. Ctrl+C stops the run.
 
 ```text
 OVERVIEW: Plan and execute a goal
@@ -205,20 +208,30 @@ OPTIONS:
   --confirm               Require explicit confirmation before execution
   --auto                  Explicitly enable live auto-execution (proposal +
                           apply collapsed into one transaction)
-  --json                  Emit machine-readable JSON result only (requires
-                          --auto)
+  --json                  Print one JSON object on stdout and nothing else
+                          (requires --auto)
   --model <model>         LLM model override
-  --debug                 Enable full deterministic debug output
+  --debug                 Enable full deterministic debug output (with --json
+                          it goes to stderr)
+  --plain                 Show progress as plain lines: no colour, nothing
+                          redrawn in place (the default when stdout is not a
+                          terminal)
+  --verbose               After the result, also show time by phase, model
+                          usage, what each check said and the repairs
   --planner-timeout-sec <planner-timeout-sec>
-                          Planner hard timeout in seconds (0 disables)
-                          (default: 45)
+                          Stop the run when the service reports no progress for
+                          this many seconds while it plans and edits (0
+                          disables; its checks are not counted) (default: 180)
   --direct                Skip worktree isolation — edit working tree directly
                           (unsafe)
   --radar                 Join the Radar board for this run (off by default;
                           adds a few seconds)
   --max-files <max-files> Fail-closed if planned blast radius exceeds this file
                           count
-  --require-verification  Require successful verification for success status
+  --require-verification  Accepted for older scripts: only a verified result is
+                          ever reported as a success
+  --replace-pending       Discard a change that still waits for approval in
+                          this repository and start this run in its place
   --adaptive              Let the agent choose each action from what it
                           observes, until the tests pass
   --write-scope <write-scope>
@@ -316,7 +329,7 @@ OPTIONS:
 
 ### `blaze edit`
 
-**Status:** Works. Edits your working tree directly (no isolated copy, no `approve`); reverse with `blaze rollback`. Prints the daemon's verification state (0.2.9).
+**Status:** Works. Edits your working tree directly (no isolated copy, no `approve`); reverse with `blaze rollback`. Prints what the checks found.
 
 ```text
 OVERVIEW: Iterative edit loop on your working tree (no isolated copy): plan,
@@ -441,15 +454,18 @@ OPTIONS:
 
 ### `blaze undo`
 
-**Status:** Supported. Discards a pending change.
+**Status:** Supported. Discards a waiting change. Outside Git, and after `--direct`, puts your files back as they were before the run.
 
 ```text
-OVERVIEW: Discard pending changes (alias for reject)
+OVERVIEW: Discard the pending change, or put back the files of the last run
+that edited this folder in place
 
-USAGE: blaze undo [--workspace <workspace>]
+USAGE: blaze undo [--workspace <workspace>] [--include-later]
 
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
+  --include-later         Also put back files that were changed after a run
+                          that was cut short had ended
   --version               Show the version.
   -h, --help              Show help information.
 ```
@@ -461,28 +477,32 @@ OPTIONS:
 ```text
 OVERVIEW: Discard pending isolated changes
 
-USAGE: blaze reject [--workspace <workspace>]
+USAGE: blaze reject [--workspace <workspace>] [--include-later]
 
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
+  --include-later         Also put back files that were changed after a run
+                          that was cut short had ended
   --version               Show the version.
   -h, --help              Show help information.
 ```
 
 ### `blaze rollback`
 
-**Status:** Supported. Reverses an approved change from its snapshot.
+**Status:** Supported. Reverses an approved change. Edits you made after the approval are moved to `.blaze/snapshots/`, not deleted.
 
 ```text
 OVERVIEW: Revert a specific approved operation
 
-USAGE: blaze rollback [<operation-id>] [--workspace <workspace>]
+USAGE: blaze rollback [<operation-id>] [--workspace <workspace>] [--include-later]
 
 ARGUMENTS:
   <operation-id>          Operation ID (e.g. OP-12345-678)
 
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
+  --include-later         Also put back files that were changed after a run
+                          that was cut short had ended
   --version               Show the version.
   -h, --help              Show help information.
 ```
@@ -512,13 +532,18 @@ OPTIONS:
 **Status:** Supported.
 
 ```text
-OVERVIEW: Show operation history
+OVERVIEW: Show this folder's runs by state, or a summary of them (--summary)
 
-USAGE: blaze history [--workspace <workspace>] [--limit <limit>]
+USAGE: blaze history [--workspace <workspace>] [--limit <limit>] [--summary] [--last] [--details]
 
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
   --limit <limit>         Maximum entries to show (default: 20)
+  --summary               Counts and times of this folder's runs, computed from
+                          its journal only; nothing leaves the machine
+  --last                  Show only the last run
+  --details               With --last: its files, time by phase, model usage,
+                          what each check said and the repairs
   --version               Show the version.
   -h, --help              Show help information.
 ```
@@ -578,7 +603,7 @@ OPTIONS:
 
 ### `blaze stop`
 
-**Status:** Stops a running `blaze run` (ends within seconds, nothing applied) or an adaptive (`fix`) run (0.2.7). Ctrl+C in its terminal also cancels.
+**Status:** Stops a running `blaze run`, a plan you approved while it runs, or a `blaze fix`. The run ends at its next step, with exit code 130. Ctrl+C in its terminal does the same.
 
 ```text
 OVERVIEW: Stop an active task
@@ -591,23 +616,6 @@ ARGUMENTS:
 OPTIONS:
   --workspace <workspace> Workspace path (default: .)
   --force                 Skip confirmation prompt
-  --version               Show the version.
-  -h, --help              Show help information.
-```
-
-### `blaze watch`
-
-**Status:** Sees a `blaze run` in its isolated copy since 0.2.9.
-
-```text
-OVERVIEW: Stream live execution events from a running task
-
-USAGE: blaze watch [--workspace <workspace>] [--task-id <task-id>]
-
-OPTIONS:
-  --workspace <workspace> Workspace path (defaults to current directory)
-                          (default: .)
-  --task-id <task-id>     Task ID to watch (auto-detects if omitted)
   --version               Show the version.
   -h, --help              Show help information.
 ```
@@ -655,17 +663,27 @@ OPTIONS:
 
 ### `blaze usage`
 
-**Status:** Supported since 0.2.6: the service's lifetime totals (all projects), estimated from token counts.
+**Status:** Supported. Today, the last seven days and lifetime; one project with `--project`; one run by phase and by model with `--last`. Costs are estimates at list prices.
 
 ```text
-OVERVIEW: Show model usage and cost telemetry
+OVERVIEW: Model requests, tokens and estimated cost, and what one verified
+change costs
 
-USAGE: blaze usage [--workspace <workspace>] [--detail]
+Without an option: all projects, today, the last 7 days and since the service
+first ran, with local and remote inference apart, then the runs of this
+project. The numbers come from ~/.blaze/usage on this Mac, where the service
+writes one line per model request and keeps it for 30 days. Costs are estimates
+at list prices.
+
+USAGE: blaze usage [--workspace <workspace>] [--last] [--project] [--json]
 
 OPTIONS:
-  --workspace <workspace> Workspace path (defaults to current directory)
+  --workspace <workspace> Project folder (defaults to the current directory)
                           (default: .)
-  --detail                Show detailed per-request breakdown
+  --last                  The last run: by phase and by model, its repairs, and
+                          the time of its phases
+  --project               This project only
+  --json                  One JSON object on one line
   --version               Show the version.
   -h, --help              Show help information.
 ```

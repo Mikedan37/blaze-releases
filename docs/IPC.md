@@ -66,7 +66,7 @@ The decoder reads fields in the order the encoder wrote them; nothing on the wir
 8. `AgentDaemon` checks the caller, reads one frame, decodes the `AgentRequest`, and dispatches on the request type.
 9. `AgentKit` plans and executes. While it works, the daemon writes progress ("event") frames on the same connection.
 10. The daemon builds and tests the result, asks for repairs if needed, writes a final reply frame and closes the connection.
-11. The client decodes the reply and the CLI prints the result. The live display is drawn from the event frames. Only a run with `--confirm` or `--max-files`, whose approved plan runs in a second request without events, polls `getTaskStatus` on another connection every 1.5 s.
+11. The client decodes the reply and the CLI prints the result. The live display is drawn from the event frames. With `--confirm` or `--max-files` the approved plan runs in a second request (`executePlan`), which asks for event frames with a trailing field; a service older than 0.2.12 sends none there, and the CLI then polls `getTaskStatus` on another connection every 1.5 s.
 
 *Diagram: one `plan` request that executes, with its progress frames and the checks before the reply.*
 
@@ -107,9 +107,9 @@ sequenceDiagram
 | Frame header | `UInt32`, **little-endian**, number of payload bytes; no magic number, flags or version |
 | Frame limit | 8 MiB in each direction; length 0 is invalid |
 | Connection lifecycle | **One request per connection.** The server handles one frame, replies and closes; the client closes after each reply |
-| Streaming | During a `plan` request the server may write extra event frames before the final reply on the same connection |
+| Streaming | During a `plan` request, and an `executePlan` request that asks for it, the server may write extra event frames before the final reply on the same connection |
 | Server limits | 256 connections, 12 concurrent requests; beyond that the reply says the daemon is saturated |
-| Timeouts | Per request class on the server. A `plan` request that executes gets 180 s for planning and editing plus the budget for checks and repairs (`BLAZE_DAEMON_VERIFY_BUDGET`, 300 s): 480 s by default. Most other requests get 8 s. The client waits up to 660 s for the next frame of a run, and the CLI stops a run earlier when nothing is reported for 180 s (`--planner-timeout-sec`) |
+| Timeouts | Per request class on the server. A `plan` request that executes gets 180 s for planning and editing plus the budget for checks and repairs (`BLAZE_DAEMON_VERIFY_BUDGET`, 300 s): 480 s by default. A `plan` request that only plans, and `executePlan`, get 300 s. Most other requests get 8 s. The client waits up to 660 s for the next frame of a run, and the CLI stops a run earlier when nothing is reported for 180 s (`--planner-timeout-sec`) |
 | Optional token | The daemon can require a 32-byte token (`AGENTD_AUTH=1`), but the shipped client does not send one. It is off by default and should be left off |
 
 The socket's real protection is filesystem mode plus the uid check; there is no handshake and no encryption on the socket. Both ends run as you on one machine.
@@ -122,7 +122,7 @@ A request has a UUID **request id** (a string on the wire) and a numeric **reque
 |---|---|---|
 | 0, 7 | `fixError`, `fixFile` | Older fix pipeline |
 | 1 | `analyze` | Workspace analysis |
-| 2 | `executePlan` | Execute a plan |
+| 2 | `executePlan` | Execute an approved plan; streams events when the request asks for them |
 | 3 | `plan` | **Main entry for `blaze run` and `blaze fix`**: plan and, if asked, execute; streams events |
 | 4 | `toolCall` | Run one tool |
 | 8 | `runtimeStatus` | Liveness and version probe (`blaze doctor`) |

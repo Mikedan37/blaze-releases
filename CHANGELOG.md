@@ -30,6 +30,7 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 
 **Reliability**
 - **Correct steps are no longer undone.** 0.2.11 asked a small model to judge every step, and reverted edits that had compiled. A step now counts when it passed its own check, and a retry that succeeds counts too.
+- **A step is sent the parts of the project it needs, chosen by name, instead of a list of everything.** The amount follows the step and no longer grows with the project.
 - A step is told what related Swift files declare, wherever they are in the project. In a project without a package, declaring the same function in two files is caught and retried.
 - An answer that changes nothing is reported as no change. Generated Markdown files keep their code blocks.
 - A replacement is made without the model only when that is the whole request. Before, two quoted strings anywhere in a request could be taken as the pair.
@@ -44,6 +45,7 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 **Review safety**
 - **`blaze diff` shows files the run created.** It shows exactly what `blaze approve` writes.
 - **Outside Git, `blaze undo` puts your files back** as they were before the run. A folder that its repository ignores works the same way. If a run was cut short, files you changed after it are left alone unless you add `--include-later`.
+- **`blaze stop` reaches a plan you approved while it runs** (`--confirm`, `--max-files`). It was answered as stopped and went on.
 - **Ctrl+C stops the run in every mode.** Outside Git and with `--direct` it used to leave the service editing.
 - `blaze diff`, `approve` and `undo` find the waiting change from any folder of the repository.
 
@@ -54,19 +56,21 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 
 **Usage and cost**
 - **Every run shows its time, model requests, tokens and estimated cost,** in the terminal and in `--json`.
+- **`blaze usage` answers more:** today, the last seven days and in total, one project (`--project`), one run by phase and by model (`--last`), and what a verified change cost, failed runs included. It needs runs made with 0.2.12.
 - Cached tokens are counted and priced. A model without a known price shows no cost instead of a wrong one.
 - Requests that name no model use a local Ollama server only if you configured one. Before, short requests went there whether or not it existed.
 
 **Install and upgrade**
 - **`brew upgrade blazeagent && blaze daemon restart` works.** The service's launchd job named a file that the upgrade deleted. Starting or restarting now repairs the job, waits for the service to answer, and says why when it does not.
 - The formula installs shell completions, and the command under a second name, `blazeagent`. The old completions were for a command named `agent`.
+- `blaze doctor` names another program called `blaze` that comes first on your PATH.
 - `blaze doctor` lists the tools the checks would use. It no longer prints a reliability figure, which never included runs.
 - A repository without a commit gets a clear message. `blaze daemon uninstall` works when the job file is already gone.
 
 **Security**
 - A hidden command that opened a network port without a password is no longer in release builds.
 - The service no longer reads a dotenv file unless `BLAZE_DOTENV` names one, and uses the key saved by `blaze setup`.
-- Isolated copies are readable only by you. The service's logs are capped at 5 MB.
+- Isolated copies are readable only by you. Blaze's logs are capped at 5 MB.
 - [SECURITY.md](SECURITY.md) now lists what runs on your Mac before you see a change, and what is stored in plain text. It said that a copied `.blaze` folder was unreadable. That was wrong: only the databases in it are encrypted.
 
 ## 0.2.11

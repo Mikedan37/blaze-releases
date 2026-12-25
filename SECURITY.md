@@ -91,8 +91,8 @@ Any program that runs as you can read the saved key, and that includes your proj
 | `~/.blaze/usage/agentkit-totals.json` | lifetime totals | default |
 | `~/.blaze/logs/daemon.stdout.log`, `daemon.stderr.log` | the service's output. **It holds whole requests with the project context sent with them, and the model's raw replies** | default |
 | `~/.blaze/logs/decode_failures.jsonl` | model replies that could not be read | only you |
-| `~/.blaze/failures.log` | one line per run and per failed step: the first 120 characters of the request, file names, the start of the error | default |
-| `~/.blaze/anchored.log` | one line per edit: file name and how it was applied | default |
+| `~/.blaze/failures.log` | one line per run and per failed step: the first 120 characters of the request, file names, the start of the error | owner only (a file 0.2.11 made keeps its mode) |
+| `~/.blaze/anchored.log` | one line per edit: file name and how it was applied | owner only (the same) |
 | `~/.blaze/runs/` | `blaze fix` only: the request and a transcript, with the file contents the agent read | default |
 | `~/.blaze/worktrees/`, `~/.blaze/probes/` | `blaze fix` only: its checkouts, **including untracked files that look like secrets**, and small test programs | default |
 | `~/.blaze/radar/` | Radar only (off unless you use it): agent names, task titles, file paths. Its database password is public, so treat it as plain text | default |
@@ -101,7 +101,7 @@ Any program that runs as you can read the saved key, and that includes your proj
 | `/tmp/blaze_agent.sock` | the service's socket | only you |
 | `~/Library/Caches/blaze*`, `~/Library/HTTPStorages/blaze*` | created by macOS for programs that use the network | default |
 
-Each log in `~/.blaze/logs/` is capped at 5 MB, with one earlier file kept (`.1`). The two output logs are capped only when the service starts, so they can grow larger in between. The service also writes to the macOS log (subsystem `com.danylchuk.agentdaemon`), including project paths and the first 100 characters of what it was asked.
+Each log in `~/.blaze/logs/`, and `failures.log` and `anchored.log`, is capped at 5 MB, with one earlier file kept (`.1`). The two output logs are capped only when the service starts, so they can grow larger in between. The service also writes to the macOS log (subsystem `com.danylchuk.agentdaemon`), including project paths and the first 100 characters of what it was asked.
 
 ### In each project: `.blaze/`
 

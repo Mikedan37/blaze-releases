@@ -141,6 +141,9 @@ To start over, run steps 2 and 3, then `brew install mikedan37/tools/blazeagent 
 | `~/.blaze/logs/daemon.stderr.log`, `daemon.stdout.log` | What the service did. It can hold your requests and parts of your source. |
 | `~/.blaze/failures.log` | One line per run and per failed step, with the start of the request |
 | `~/.blaze/anchored.log` | One line per edit. `APPLIED` is the normal case. `FALLBACK` means the file was rewritten whole: read that diff with care |
+| `~/.blaze/usage/<day>.jsonl` | One line per model request: tokens, time, estimated cost. Kept 30 days. `blaze usage` reads it |
 | `.blaze/operations.jsonl` in a project | The history `blaze history` shows |
+
+`failures.log` and `anchored.log` are capped at 5 MB, with one earlier file kept (`.1`).
 
 Read a log before you share it, and remove names and paths. What each file holds is listed in [Security](../SECURITY.md#what-is-stored).

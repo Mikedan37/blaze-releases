@@ -143,7 +143,7 @@ Blaze has no price today. Anthropic bills model usage to your key.
 
 - Every run ends with one line: time, model requests, tokens in and out, and estimated cost.
 - `blaze run --verbose`, or `blaze history --last --details` afterwards, splits this by phase and by model.
-- `blaze usage` shows the totals on this Mac.
+- `blaze usage` shows today, the last seven days and the total on this Mac. `--project` shows one project and what a verified change cost there, failed runs included. `--last` shows one run by phase and by model.
 
 Costs are estimates from Anthropic's list prices. Your Anthropic bill is authoritative. A number that is not known is shown as `n/a`, never as zero; runs with `--confirm` or `--max-files` always show `n/a`. No typical cost per run is given here, because none has been measured for this release.
 

@@ -11,7 +11,8 @@ Every run reports its own numbers. Nothing is sent anywhere.
 | Time, model requests, tokens, estimated cost of a run | the last lines of the result, and `duration_ms` and `usage` in `blaze run --auto --json` |
 | The same by phase (plan, edit, check, repair) and by model | `blaze run --verbose`, or `blaze history --last --details` later |
 | Runs by state, and the median time of the runs that made a change, in this folder | `blaze history --summary` |
-| Totals on this Mac | `blaze usage` |
+| Requests, tokens and estimated cost on this Mac: today, the last seven days, in total, by model | `blaze usage` |
+| Cost and time per verified change in a project, runs that failed included | `blaze usage --project` |
 
 Costs are estimates from Anthropic's list prices, cached tokens included. Your Anthropic bill is authoritative.
 
