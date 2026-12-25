@@ -7,6 +7,7 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 - **`--direct` could destroy uncommitted work.** When the change went beyond the request, Blaze reset the whole repository, so uncommitted edits in every folder were lost. Now only the folder the run worked in is put back, and what is taken out of it is kept in `.blaze/snapshots/`. **On 0.2.11 or earlier, commit your work before you use `--direct`.**
 - **`blaze rollback` deleted edits made after the approval.** It now moves them to `.blaze/snapshots/` and says where.
 - With Git's `status.showUntrackedFiles=no`, a `--direct` run removed untracked files. They now count as uncommitted changes and stop the run. Blaze no longer uses `git stash`.
+- When Git could not read the repository (broken developer tools, for example), Blaze took the folder for one without Git and edited your files directly. It now refuses to start.
 - An edit made without the model could follow `..` or a link out of the copy and change your real files without approval. It now stays inside.
 - A pending record in a repository someone else made could name any folder for deletion. Blaze now deletes only copies it made.
 
@@ -32,20 +33,26 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 - **Correct steps are no longer undone.** 0.2.11 asked a small model to judge every step, and reverted edits that had compiled. A step now counts when it passed its own check, and a retry that succeeds counts too.
 - **A step is sent the parts of the project it needs, chosen by name, instead of a list of everything.** The amount follows the step and no longer grows with the project.
 - A step is told what related Swift files declare, wherever they are in the project. In a project without a package, declaring the same function in two files is caught and retried.
+- **Blaze edits without the model only when that one edit is the whole request.** "Add import os and log every failed load" got the import and nothing else. A method, a guard, logging or validation is always written by the model: Blaze used to insert an empty function or a line that meant nothing.
+- **The service no longer stops answering after about 120 runs.** It kept two files open for every run until it was restarted.
+- A run suspended with Ctrl-Z for more than 30 seconds no longer loses its result.
 - An answer that changes nothing is reported as no change. Generated Markdown files keep their code blocks.
 - A replacement is made without the model only when that is the whole request. Before, two quoted strings anywhere in a request could be taken as the pair.
 
 **What a result may be called**
 - **A new test counts only when it was seen to run and pass.** An older test in the same file is not enough. Otherwise the result is `built` and names the test.
 - A change that stops pytest from starting, or a program that exits in the middle of a test, is now `failed`.
+- **A run in one folder of a repository is checked properly.** The checks looked for its files at the wrong path, so a correct change ended `failed` after repairs it did not need. A requested file with accents in its name ended `partial`.
 - **The checks use your shell's tools and virtual environment.** A tool that cannot start makes the result `unverified`, is named, and starts no repair. Before, it counted as a failed build or test, and repairs were paid for.
 - A request for documentation is checked for what it asked for. A file you only mention is no longer required to change.
 - Skipped tests are no longer counted, and failing swift-testing tests are.
 
 **Review safety**
-- **`blaze diff` shows files the run created.** It shows exactly what `blaze approve` writes.
-- **Outside Git, `blaze undo` puts your files back** as they were before the run. A folder that its repository ignores works the same way. If a run was cut short, files you changed after it are left alone unless you add `--include-later`.
+- **`blaze diff` shows files the run created.** It shows exactly what `blaze approve` writes. At a terminal, control characters in names and changed lines are written out, so nothing in a file can hide a change from you.
+- The question at the end of a run is about the change on the screen. If another run's change took its place meanwhile, your answer does nothing.
+- **Outside Git, `blaze undo` puts your files back** as they were before the run. A folder that its repository ignores works the same way. If a run was cut short, files you changed or added after it are left alone unless you add `--include-later`.
 - **`blaze stop` reaches a plan you approved while it runs** (`--confirm`, `--max-files`). It was answered as stopped and went on.
+- Every file a run changed is listed, also one with accents in its name and one that Blaze had not saved.
 - **Ctrl+C stops the run in every mode.** Outside Git and with `--direct` it used to leave the service editing.
 - `blaze diff`, `approve` and `undo` find the waiting change from any folder of the repository.
 
@@ -62,6 +69,7 @@ Fixes from an audit of 0.2.11. Read the first two lists: one is about your files
 
 **Install and upgrade**
 - **`brew upgrade blazeagent && blaze daemon restart` works.** The service's launchd job named a file that the upgrade deleted. Starting or restarting now repairs the job, waits for the service to answer, and says why when it does not.
+- The programs are signed with a Developer ID and notarized by Apple.
 - The formula installs shell completions, and the command under a second name, `blazeagent`. The old completions were for a command named `agent`.
 - `blaze doctor` names another program called `blaze` that comes first on your PATH.
 - `blaze doctor` lists the tools the checks would use. It no longer prints a reliability figure, which never included runs.

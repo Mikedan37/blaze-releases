@@ -111,7 +111,7 @@ The folder ignores itself in Git. In a Git repository, the agent's own working f
 |---|---|
 | `operations.jsonl`, `execution_log.jsonl` | the run history: the first 100 characters of each request, file names, paths, states, and what the checks said |
 | `pending.json` | while a change waits: the whole request, the state, and where the copy is |
-| `snapshots/` | **earlier contents of your files**, saved for `blaze rollback` and `blaze undo` |
+| `snapshots/`, `undo/` | **earlier contents of your files**, saved for `blaze rollback` and `blaze undo` |
 | `symbol_index.json`, `index/`, `architecture*.json`, `operation_graph.json` | names of your files, types and functions |
 | `agentkit.db` and the files beside it, `consent.db` | the agent's memory: requests, plans and approvals, step results, compiler messages. **Encrypted** with `~/.blaze/db.key` |
 | `verify-env.json` | your `PATH`, the active virtual environment, the project path |
@@ -155,7 +155,13 @@ shasum -a 256 -c blaze-0.2.12-arm64-macos.tar.gz.sha256
 
 The archive holds `blaze`, `blaze-daemon`, `PROVENANCE.txt` (the commit of every component, the toolchain, how the binaries were signed, and the SHA-256 of each) and `THIRD_PARTY_NOTICES.txt`.
 
-The binaries are not notarized. A Homebrew install is not quarantined, so macOS does not block it. An archive downloaded in a browser may need `xattr -d com.apple.quarantine blaze blaze-daemon`.
+From 0.2.12 on, both programs are signed with a Developer ID and notarized by Apple. To check an installed copy:
+
+```bash
+codesign --verify --strict --check-notarization -R="notarized" "$(brew --prefix)/bin/blaze" && echo notarized
+```
+
+A single program file cannot carry its notarization ticket with it, so macOS asks Apple for it the first time you start a copy downloaded in a browser. That needs a network connection.
 
 ## Reporting a vulnerability
 

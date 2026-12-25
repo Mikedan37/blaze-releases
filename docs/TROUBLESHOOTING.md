@@ -30,6 +30,7 @@ Start with `blaze doctor`. It names what is wrong and the command that fixes it.
 | `Existing tests pass; the new behaviour is not tested` | No new test speaks for the change, so the state is `built`. | Ask for one: "... and a test for it". |
 | `… was not found, so this check did not run` | A tool the checks need is not on your `PATH` or the service's. The state is `unverified`. | Install it, or start the run from a shell where it works. `blaze doctor` lists what is found. |
 | `pytest cannot be imported by …` | Your tests need pytest, and the `python3` the checks use does not have it. | Activate your virtual environment before the run, or run `python3 -m pip install pytest`. |
+| `the tests could not be loaded: … current architecture` | The service was started from an Intel (Rosetta) terminal, so it cannot load Apple silicon tests. | `blaze daemon restart` starts it natively. |
 | `XCTest is not available …` | Only the Command Line Tools are installed. | Install Xcode. |
 | A test fails only in Blaze, with a missing package or module | The copy has no ignored files such as `node_modules` or `.venv`. | For Python, activate the environment before the run. For JavaScript there is no fix yet. |
 | `Not applied: N files were changed after this run started` | You edited a file the change also touches. | Save or revert your edit and run again, or `blaze approve --force` to replace it. |

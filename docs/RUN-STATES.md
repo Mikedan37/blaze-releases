@@ -132,7 +132,70 @@ Two codes differ from 0.2.11: a plan with no steps ended 0 and now ends 2, and w
 
 `blaze run --auto --json "..."` prints exactly one line on standard output, on every ending. Standard error is empty unless you add `--debug`.
 
-<!-- CAPTURE: the one-line JSON object, pretty-printed with jq, from: blaze run --auto --json "Add a subtract function to calc.py and a test for it" in the calc-demo repository of the README quickstart (exit code 3). -->
+A recorded run of the README's quickstart request (exit code 3), printed over several lines here, with the user's folder shortened:
+
+```json
+{
+  "applied": false,
+  "approval": "pending",
+  "checks": {
+    "build": {"detail": "", "status": "passed"},
+    "changedFiles": ["calc.py", "test_calc.py"],
+    "outcome": "verified",
+    "repairAttempts": 0,
+    "requirements": [
+      {
+        "evidence": "1 test added in test_calc.py",
+        "kind": "new_tests",
+        "met": true,
+        "text": "new tests"
+      },
+      {"evidence": "calc.py modified", "kind": "file", "met": true, "text": "calc.py"}
+    ],
+    "seconds": 2.77,
+    "tests": {"count": 2, "detail": "", "status": "passed", "targets": ["test_calc.py"]}
+  },
+  "duration_ms": 11279,
+  "evidence": {
+    "blast_radius": 2,
+    "decision": "execute",
+    "failure_class": null,
+    "reason_code": "awaiting_approval"
+  },
+  "exit_code": 3,
+  "files": [
+    {"added": 5, "change": "modified", "path": "calc.py", "removed": 0},
+    {"added": 4, "change": "modified", "path": "test_calc.py", "removed": 1}
+  ],
+  "goal": "Add a subtract function to calc.py and a test for it",
+  "pending": true,
+  "pending_copy": "/Users/you/.blaze/copies/calc-demo-f4858de3d7172210/run-13724e17",
+  "phases": [
+    {"ms": 1268, "name": "analyze"},
+    {"ms": 2581, "name": "plan"},
+    {"ms": 3956, "name": "edit"},
+    {"ms": 2969, "name": "check"}
+  ],
+  "repairs": 0,
+  "run_id": "1580C4D9-700B-4483-8C50-B99486621155",
+  "run_state": "verified",
+  "status": "awaiting_approval",
+  "summary": "Verified. Build passed. 2 tests passed (test_calc.py). Not applied yet: blaze diff shows the change, blaze approve applies it, blaze undo discards it.",
+  "undo": "blaze undo",
+  "usage": {
+    "cache_read_tokens": 2641,
+    "cache_write_tokens": 0,
+    "estimated_cost_usd": 0.0103841,
+    "failed_requests": 0,
+    "input_tokens": 1855,
+    "output_tokens": 641,
+    "requests": 3
+  },
+  "verification": {"attempts": 1, "duration_ms": 2766, "passed": true},
+  "version": "0.2.12",
+  "workspace": "/Users/you/calc-demo"
+}
+```
 
 | `status` | Meaning |
 |---|---|
@@ -141,7 +204,7 @@ Two codes differ from 0.2.11: a plan with no steps ended 0 and now ends 2, and w
 | `failure` | Applied but not verified, nothing changed, an error, the planner limit, or cancelled. |
 | `rejected` | Refused before any work. |
 
-**Always present:** `status`, `summary`, `goal`, `workspace`, `run_state`, `verification` (`passed`, `attempts`, `duration_ms`), `evidence` (`decision`, `blast_radius`, `reason_code`, `failure_class`), `approval`, `pending`, `pending_copy`, `applied`, `undo`, `exit_code`, `files` (each with `path`, `change`, `added`, `removed`), `run_id`, `version`, `duration_ms`, `repairs`.
+**Always present:** `status`, `summary`, `goal`, `workspace`, `run_state`, `verification` (`passed`, `attempts`, `duration_ms`), `evidence` (`decision`, `blast_radius`, `reason_code`, `failure_class`), `approval`, `pending`, `pending_copy`, `applied`, `undo`, `exit_code`, `files` (each with `path` from `workspace`, `change`, `added`, `removed`), `run_id`, `version`, `duration_ms`, `repairs`.
 
 **Sometimes present:** `checks`, when something was checked. `usage` and `phases`, when the service reported the whole run. They are left out with `--confirm` or `--max-files`.
 
@@ -191,7 +254,12 @@ Two runs in one repository do not work at the same time. The second waits up to 
 
 With `--direct`, a change that goes beyond the request is taken out again: only in the folder the run worked in, and what it had written is kept in `.blaze/snapshots/<run>-undone/`.
 
-**Outside Git,** and in a folder that its repository ignores, Blaze copies the folder's files to `.blaze/snapshots/` before the run changes anything. It does not save a file over 10 MB, more than 200 MB in all, or symbolic links, and it looks at no more than 5,000 files. It names what it cannot save before the run starts. A file over 5 MB is compared by size only. A file that `blaze undo` replaces or removes is moved to `.blaze/snapshots/<run>/undone/`, not deleted. If a run was cut short and left no list of its changes, `blaze undo` compares the whole folder with the saved copy. Files that were changed after the run ended may be your own work: at a terminal it asks about them, elsewhere it leaves them and names them. `blaze undo --include-later` puts them back too. It is refused while a run is still working in the folder. Run `blaze undo` in the folder where you started the run.
+**Outside Git,** and in a folder that its repository ignores, Blaze copies the folder's files to `.blaze/undo/` before the run changes anything.
+
+- **Not saved:** files over 10 MB, more than 200 MB in all, symbolic links, more than 5,000 files, and folders named `target`, `Pods`, `venv`, `.venv`, `DerivedData`, `node_modules` or `.swiftpm`. Blaze names the files over these limits before the run starts. If the run changes a file that was not saved, the result lists it and says that `blaze undo` cannot bring it back.
+- **`blaze undo` deletes nothing.** A file it replaces or removes is moved to `.blaze/undo/<run>/undone/`.
+- **A run that was cut short** left no list of its changes, so `blaze undo` compares the whole folder with the saved copy. Files that were changed, or moved into the folder, after the run ended may be your own work: at a terminal it asks about them, elsewhere it leaves them and names them. `blaze undo --include-later` puts them back too.
+- Run `blaze undo` in the folder where you started the run. It is refused while a run is still working there.
 
 **Ctrl+C** stops the run in every mode, also while the copy is still being made. In a Git repository the copy is discarded. In place, the ending says how many files were already changed and how to put them back.
 
@@ -261,7 +329,7 @@ A run that leaves a change waiting and ends at a terminal then asks: `[a] apply 
 
 ## Model-free edits
 
-Blaze can make some Swift edits without a model. Such an edit is final only if it changed a file and the checks do not contradict it. Otherwise the request goes to the model.
+Blaze can make some Swift edits without a model, such as a rename or an added import. It does so only when that one edit is the whole request. The edit is final only if it changed a file and the checks do not contradict it. Otherwise the request goes to the model.
 
 ## What is not checked
 

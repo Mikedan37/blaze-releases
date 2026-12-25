@@ -5,7 +5,7 @@
 - **Who it is for:** developers on Apple Silicon Macs with Swift, Python or JavaScript projects, who want evidence before a change reaches their files.
 - **What is different:** a result is called `verified` only when a build and tests that cover the change passed. Otherwise it is called `built`, `partial`, `failed` or `unverified`, and the reason is shown.
 - **What you need:** macOS 15 or later (declared, not tested on macOS 15), Apple Silicon, [Homebrew](https://brew.sh), Git, and your own [Anthropic API key](https://console.anthropic.com/settings/keys). Anthropic bills you for the usage.
-- **Before you install:** this is an early preview. The binaries are closed source and not notarized.
+- **Before you install:** this is an early preview. The binaries are closed source, signed with a Developer ID and notarized by Apple.
 
 ```bash
 brew install mikedan37/tools/blazeagent
@@ -61,7 +61,37 @@ git add -A && git commit -qm "Initial commit"
 blaze "Add a subtract function to calc.py and a test for it"
 ```
 
-<!-- CAPTURE: the terminal output of the command above, run in calc-demo as made in step 2, from the first line to the question at the end, then the answers d and a. -->
+You see the plan, each step and each check while they run. Then the result (a recorded run of 0.2.12; times and costs vary):
+
+```text
+  ✔ Verified  build passed, 2 tests passed (test_calc.py)
+    ✔ new tests: 1 test added in test_calc.py
+    ✔ calc.py modified
+  ✔ Analyze  ✔ Plan  ✔ 2 steps  ✔ Build 274ms  ✔ Test 1.1s  ✔ Request
+
+  2 files modified  +9 -1
+    ~ calc.py       +5 -0
+    ~ test_calc.py  +4 -1
+
+  calc.py
+     3       return a + b
+     4 +
+     5 +
+     6 + def subtract(a, b):
+     7 +     """Return the difference of a and b."""
+     8 +     return a - b
+  test_calc.py
+     3 - from calc import add
+     3 + from calc import add, subtract
+    10 +     def test_subtract(self):
+    11 +         self.assertEqual(subtract(5, 3), 2)
+    12 +
+
+  11.6s  3 model requests  4.5k tokens in, 650 out  est. cost $0.01
+  The change waits in an isolated copy. Your files are not changed.
+
+  [a] apply  [d] diff  [u] undo  [Enter] decide later:
+```
 
 **4. Review and approve.** At a terminal the run ends with a question: `d` shows the diff, `a` applies the change, `u` discards it, and Enter leaves it for later. A change that is not verified is applied only if you type the whole word `apply`. The same choices are commands:
 
@@ -197,7 +227,6 @@ This keeps your key, logs and history. To delete those too, see [Remove everythi
 - **The copy has no ignored files.** `node_modules`, `.venv` and `.build` are not in it. JavaScript tests that import installed packages fail there. For Python, activate your virtual environment before the run.
 - **Every run builds a Swift package from scratch,** because every run gets a new copy.
 - **The same request can end differently** on another run, because the model's answer varies.
-- **The binaries are not notarized.** A Homebrew install is not blocked by macOS. An archive downloaded in a browser may be: see [Security](SECURITY.md#verifying-a-download).
 
 ## Where things are stored
 
