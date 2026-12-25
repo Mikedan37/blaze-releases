@@ -1,6 +1,6 @@
 # Blaze (Homebrew formula `blazeagent`)
 
-**An agentic coding CLI that verifies its work.** You describe a change in a sentence. Blaze makes it in an isolated copy of your Git repository, builds it, runs the tests that cover it, and waits for your approval.
+**An AI coding agent for the macOS terminal, written in Swift. Small changes come back built and tested, usually in under a minute, ready for you to approve.** Blaze works in an isolated copy of your Git repository, so your own files stay as they are until then. [Measured runs](docs/PERFORMANCE.md#runs-made-to-check-0212)
 
 - **Who it is for:** developers on Apple Silicon Macs with Swift, Python or JavaScript projects, who want evidence before a change reaches their files.
 - **What is different:** a result is called `verified` only when a build and tests that cover the change passed. Otherwise it is called `built`, `partial`, `failed` or `unverified`, and the reason is shown.
